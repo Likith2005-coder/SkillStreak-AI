@@ -4,7 +4,9 @@
  * The hero's living light: a full-bleed WebGL aurora. One fragment shader on
  * one quad, no three.js. Curtains of violet → blue → cyan → volt light drift
  * across the top of the page, rays shimmer through them, and the cursor
- * pulls a soft brightening toward it.
+ * pulls a soft brightening toward it. Under the curtains a slow bank of smoke
+ * (domain-warped noise) catches their colour, parts around the cursor, and
+ * sinks past the camera as the page scrolls away.
  *
  * Cost control, in order of impact:
  *   - never runs on a software renderer (SwiftShader, llvmpipe, Microsoft
@@ -30,6 +32,7 @@ precision mediump float;
 uniform vec2 u_res;
 uniform float u_time;
 uniform vec2 u_mouse;
+uniform float u_scroll;
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p){
@@ -41,6 +44,12 @@ float noise(vec2 p){
 float fbm(vec2 p){
   float v = 0.0, a = 0.5;
   for (int i = 0; i < 5; i++){ v += a * noise(p); p *= 2.03; a *= 0.5; }
+  return v;
+}
+
+float fbm3(vec2 p){
+  float v = 0.0, a = 0.5;
+  for (int i = 0; i < 3; i++){ v += a * noise(p); p *= 2.03; a *= 0.5; }
   return v;
 }
 
@@ -81,6 +90,19 @@ void main(){
   vec3 col = base
     + colA * c1 * rays * (0.5 + pull)
     + colB * c2 * rays * (0.3 + pull * 0.8);
+
+  // Smoke: fog whose coordinates are bent by two cheaper noise fields, so it
+  // folds and billows instead of sliding. The cursor pushes it aside, and
+  // scrolling moves it faster than the curtains (it is nearer the camera).
+  vec2 away = uv - u_mouse;
+  vec2 sp = vec2(p.x * 1.15, uv.y * 1.5 - u_scroll * 0.9);
+  sp += away * exp(-dot(away, away) * 12.0) * 0.9;
+  vec2 warp = vec2(fbm3(sp * 1.5 + vec2(t * 0.9, -t * 0.5)),
+                   fbm3(sp * 1.5 + vec2(-t * 0.6, t * 0.8) + 4.1));
+  float smoke = smoothstep(0.30, 0.80, fbm3(sp * 1.6 + warp * 0.9 + vec2(0.0, -t * 1.1)));
+  float bank = smoothstep(0.02, 0.34, uv.y) * (1.0 - smoothstep(0.5, 0.98, uv.y));
+  vec3 lit = mix(vec3(0.42, 0.46, 0.60), colA, 0.45);
+  col += lit * smoke * bank * (0.20 + pull * 0.9 + 0.25 * (c1 + c2));
 
   // Fade into the page below and darken the edges.
   col *= smoothstep(0.08, 0.55, uv.y);
@@ -139,6 +161,7 @@ export function AuroraShader({ className }: { className?: string }) {
     const uRes = gl.getUniformLocation(prog, "u_res");
     const uTime = gl.getUniformLocation(prog, "u_time");
     const uMouse = gl.getUniformLocation(prog, "u_mouse");
+    const uScroll = gl.getUniformLocation(prog, "u_scroll");
 
     // Half resolution: the light is soft by nature.
     const SCALE = 0.5;
@@ -181,6 +204,7 @@ export function AuroraShader({ className }: { className?: string }) {
       my += (ty - my) * 0.05;
       gl.uniform1f(uTime, (now - start) / 1000);
       gl.uniform2f(uMouse, mx, my);
+      gl.uniform1f(uScroll, window.scrollY / window.innerHeight);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       raf = visible && !document.hidden ? requestAnimationFrame(frame) : 0;
     };

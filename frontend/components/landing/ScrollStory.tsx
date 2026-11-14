@@ -1,7 +1,15 @@
 "use client";
 
 /**
- * "How it works", Midnight edition: the learning loop drawn as a path of light.
+ * "How it works", Midnight edition.
+ *
+ * Wide screens (PinnedStory): the section pins for five steps. Scroll drives a
+ * deck of live product panels standing in 3D space: the current one faces the
+ * camera, the next ones wait behind it, and a finished one tips forward past
+ * the lens. The step copy on the left swaps with it. Transform/opacity only.
+ *
+ * Phones, short windows and reduced motion: the learning loop drawn as a path
+ * of light (below), which needs no pinning.
  *
  * Five steps hang off a hairline vertical track. As you scroll, the track
  * fills with volt light (a bright head leads the fill), each step's orb node
@@ -11,8 +19,17 @@
  * along a left rail.
  */
 
-import { useRef, type CSSProperties, type FC } from "react";
-import { MotionConfig, motion, useInView, useScroll, useSpring, useTransform } from "framer-motion";
+import { forwardRef, useRef, useState, type CSSProperties, type FC } from "react";
+import {
+  MotionConfig,
+  motion,
+  useInView,
+  useMotionValueEvent,
+  useScroll,
+  useSpring,
+  useTransform,
+  type MotionValue,
+} from "framer-motion";
 import { useReducedMotionSafe as useReducedMotion } from "@/hooks/useReducedMotionSafe";
 import {
   BookOpen,
@@ -120,7 +137,11 @@ export function ScrollStory() {
           <p className="mx-auto mt-6 max-w-xl text-center text-base leading-relaxed text-muted-foreground [text-wrap:pretty] md:text-lg">
             Five steps. You repeat the middle three every day.
           </p>
+        </div>
 
+        {!reduce && <PinnedStory />}
+
+        <div className={cn("mx-auto max-w-6xl", !reduce && "cine:hidden")}>
           <ol ref={trackRef} className="relative mt-14 space-y-12 md:mt-20 md:space-y-20">
             {/* The track: a hairline that fills with volt light as you scroll,
                 led by a bright glowing head. */}
@@ -156,7 +177,6 @@ function StepRow({ step, index }: { step: Step; index: number }) {
   const lit = useInView(rowRef, { once: true, amount: 0.5 });
   const mockRef = useRef<HTMLDivElement>(null);
   const mockInView = useInView(mockRef, { once: true, amount: 0.45 });
-  const V = step.Vignette;
   const toneVar = { "--tone": `var(--${step.tone})` } as CSSProperties;
 
   return (
@@ -212,14 +232,26 @@ function StepRow({ step, index }: { step: Step; index: number }) {
       </motion.div>
 
       {/* Live product panel — mounts (and plays) once it's on screen. */}
-      <div
+      <ProductPanel
         ref={mockRef}
+        step={step}
+        live={mockInView}
+        className={cn("col-start-2 row-start-2 h-[320px] md:row-start-1", left ? "md:col-start-3" : "md:col-start-1")}
+      />
+    </li>
+  );
+}
+
+/** A step's product panel: window chrome over its live vignette. */
+const ProductPanel = forwardRef<HTMLDivElement, { step: Step; live: boolean; className?: string }>(
+  function ProductPanel({ step, live, className }, ref) {
+    const V = step.Vignette;
+    return (
+      <div
+        ref={ref}
         role="img"
         aria-label={step.vignetteLabel}
-        className={cn(
-          "card-chunky spotlight relative col-start-2 row-start-2 h-[320px] overflow-hidden md:row-start-1",
-          left ? "md:col-start-3" : "md:col-start-1",
-        )}
+        className={cn("card-chunky spotlight relative overflow-hidden", className)}
         style={{ "--spot": `var(--${step.tone})` } as CSSProperties}
       >
         {/* Window chrome */}
@@ -241,10 +273,150 @@ function StepRow({ step, index }: { step: Step; index: number }) {
             className="pointer-events-none absolute -right-20 -top-28 h-48 w-48 rounded-full blur-3xl"
             style={{ background: `hsl(var(--${step.tone}) / 0.12)` }}
           />
-          {mockInView && <V />}
+          {live && <V />}
         </div>
       </div>
-    </li>
+    );
+  },
+);
+
+/* ── Pinned 3D deck (wide screens) ─────────────────────────────────────── */
+
+const LAST = STEPS.length - 1;
+/** Share of each step's scroll spent holding still before the deck moves on. */
+const HOLD = 0.5;
+
+function PinnedStory() {
+  const ref = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
+  // Deck position 0..LAST: each step holds, then eases to the next. The last
+  // 8% of the scroll is a hold on the final step before the section unpins.
+  const pos = useTransform(scrollYProgress, (v) => {
+    const s = Math.min(LAST, Math.max(0, (v / 0.92) * LAST));
+    const f = Math.floor(s);
+    const t = Math.max(0, (s - f - HOLD) / (1 - HOLD));
+    return f + t * t * (3 - 2 * t);
+  });
+  const fill = useTransform(pos, (v) => v / LAST);
+  // The camera drifts round the deck over the whole section.
+  const orbit = useTransform(pos, [0, LAST], [-25, -13]);
+  // The only React state: which step is in front (changes five times).
+  const [active, setActive] = useState(0);
+  const [reached, setReached] = useState(0);
+  useMotionValueEvent(pos, "change", (v) => {
+    const n = Math.round(v);
+    setActive(n);
+    setReached((r) => Math.max(r, n));
+  });
+
+  return (
+    <div ref={ref} className="relative hidden h-[460vh] cine:block">
+      <div className="sticky top-0 flex h-screen items-center overflow-hidden pt-10">
+        <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,5fr)_minmax(0,6fr)] items-center gap-16">
+          {/* Copy: one step at a time, crossfading in place. */}
+          <div>
+            <p className="label-mono tabular-nums text-muted-foreground">
+              <span className="text-foreground">0{active + 1}</span> / 0{STEPS.length}
+            </p>
+            <ol className="relative mt-5 h-[17rem]">
+              {STEPS.map((step, i) => (
+                <li
+                  key={step.title}
+                  className={cn(
+                    "absolute inset-0 transition-[opacity,transform] duration-500 ease-out",
+                    i === active ? "opacity-100" : "pointer-events-none opacity-0",
+                    i > active && "translate-y-6",
+                    i < active && "-translate-y-6",
+                  )}
+                >
+                  <h3 className="font-display text-5xl leading-[1.02] text-foreground xl:text-6xl">
+                    <span className="sr-only">Step {i + 1}: </span>
+                    {step.title}
+                  </h3>
+                  <p className="mt-5 max-w-md text-base leading-relaxed text-muted-foreground xl:text-lg">{step.copy}</p>
+                </li>
+              ))}
+            </ol>
+            {/* Progress: a hairline that fills with volt as the deck advances. */}
+            <div aria-hidden className="relative mt-8 max-w-md">
+              <span className="absolute inset-x-4 top-4 h-px bg-white/[0.08]">
+                <motion.span
+                  className="absolute inset-0 origin-left bg-[linear-gradient(90deg,hsl(var(--aurora-3)),hsl(var(--primary)))] shadow-[0_0_12px_1px_hsl(var(--primary)/0.6)]"
+                  style={{ scaleX: fill }}
+                />
+              </span>
+              <div className="relative flex justify-between">
+                {STEPS.map((step, i) => {
+                  const Icon = step.icon;
+                  const lit = i <= active;
+                  return (
+                    <span
+                      key={step.title}
+                      className={cn(
+                        "flex h-8 w-8 items-center justify-center rounded-full border bg-card transition-[border-color,box-shadow,color] duration-500",
+                        lit ? cn("border-[hsl(var(--tone)/0.55)]", step.text) : "border-white/10 text-muted-foreground/60",
+                      )}
+                      style={
+                        {
+                          "--tone": `var(--${step.tone})`,
+                          boxShadow: i === active ? "0 0 24px -2px hsl(var(--tone) / 0.6)" : "none",
+                        } as CSSProperties
+                      }
+                    >
+                      <Icon className="h-4 w-4" strokeWidth={2} />
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* The deck, seen from slightly above and to the left. */}
+          <div className="relative h-[540px] [perspective:1400px]">
+            {/* Light pooled under the deck, in the current step's colour. */}
+            {STEPS.map((step, i) => (
+              <div
+                key={step.title}
+                aria-hidden
+                className={cn(
+                  "pointer-events-none absolute inset-x-[4%] bottom-[-8%] top-[30%] rounded-full transition-opacity duration-700",
+                  i === active ? "opacity-100" : "opacity-0",
+                )}
+                style={{ background: `radial-gradient(closest-side, hsl(var(--${step.tone}) / 0.22), transparent)` }}
+              />
+            ))}
+            <motion.div className="absolute inset-0 [transform-style:preserve-3d]" style={{ rotateX: 9, rotateY: orbit }}>
+              {STEPS.map((step, i) => (
+                <DeckPanel key={step.title} step={step} index={i} pos={pos} live={reached >= i} />
+              ))}
+            </motion.div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * One panel of the deck. d = index - deck position: 0 is in front, positive
+ * waits behind (further back, higher and to the right per step), negative has been passed
+ * (tips forward and drops past the camera).
+ */
+function DeckPanel({ step, index, pos, live }: { step: Step; index: number; pos: MotionValue<number>; live: boolean }) {
+  const d = useTransform(pos, (v) => index - v);
+  const z = useTransform(d, (v) => (v >= 0 ? -v * 230 : -v * 300));
+  const x = useTransform(d, (v) => (v >= 0 ? v * 22 : -v * 70));
+  const y = useTransform(d, (v) => (v >= 0 ? -v * 84 : -v * 330));
+  const rotateX = useTransform(d, (v) => (v >= 0 ? 0 : v * 58));
+  const opacity = useTransform(d, (v) => Math.max(0, v >= 0 ? 1 - v * 0.3 : 1 + v * 1.3));
+
+  return (
+    <motion.div
+      className="absolute left-0 right-[9%] top-[110px] h-[360px] will-change-transform"
+      style={{ z, x, y, rotateX, opacity, zIndex: STEPS.length - index, transformOrigin: "50% 100%" }}
+    >
+      <ProductPanel step={step} live={live} className="h-full shadow-[0_40px_90px_-30px_rgb(0_0_0/0.9)]" />
+    </motion.div>
   );
 }
 

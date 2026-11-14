@@ -19,6 +19,10 @@ const config: Config = {
       },
     },
     extend: {
+      screens: {
+        // Room for the pinned "how it works" deck: wide and tall enough.
+        cine: { raw: "(min-width: 1024px) and (min-height: 640px)" },
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",

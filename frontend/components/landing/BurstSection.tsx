@@ -5,7 +5,9 @@
  *
  * A full-bleed dark band where an aurora (violet → blue → cyan → volt)
  * blooms out of the giant "SkillStreak AI" wordmark, with a horizon of light
- * running under it and the sign-up CTA rising beneath.
+ * running under it and the sign-up CTA rising beneath. A diagonal shaft of
+ * light crosses the band from left to right as it scrolls through (scroll-
+ * linked translate + opacity on a pre-softened gradient; still when reduced).
  *
  * Layout (top → bottom, inside a min-h-[100svh] section):
  *   wordmark (WebGL mesh on desktop, real type below) · tagline
@@ -44,6 +46,11 @@ export function BurstSection() {
   const gatherOpacity = useTransform(approach, [0, 0.85], [0, 1]);
   const gatherScale = useTransform(approach, [0, 1], [0.7, 1.05]);
   const gatherY = useTransform(approach, [0, 1], ["18%", "0%"]);
+
+  // The beam: its position is the section's progress through the viewport.
+  const { scrollYProgress: through } = useScroll({ target: sectionRef, offset: ["start end", "end start"] });
+  const beamX = useTransform(through, [0, 1], ["-46vw", "34vw"]);
+  const beamOpacity = useTransform(through, [0.08, 0.42, 0.8, 1], [0, 1, 0.8, 0.3]);
 
   const [origin, setOrigin] = useState({ x: 50, y: 30 });
 
@@ -138,6 +145,15 @@ export function BurstSection() {
           animate={reduced || !animate ? undefined : { x: ["0%", "-12%", "0%"], y: ["0%", "-5%", "0%"] }}
           transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
         />
+        {/* Light beam: a wide soft shaft with a narrow bright core, brightest
+            at its source (top) and falling off down its length. */}
+        <motion.div
+          className="absolute left-1/2 top-1/2 -ml-[30rem] -mt-[90vmax] h-[180vmax] w-[60rem] will-change-transform [mask-image:linear-gradient(180deg,#000_18%,transparent_82%)]"
+          style={reduced ? { rotate: 34, x: "6vw" } : { rotate: 34, x: beamX, opacity: beamOpacity }}
+        >
+          <div className="absolute inset-0 bg-[linear-gradient(90deg,transparent,hsl(var(--aurora-2)/0.10)_22%,hsl(210_60%_92%/0.24)_48%,hsl(var(--aurora-3)/0.10)_66%,transparent)]" />
+          <div className="absolute inset-y-0 left-[41%] w-[14%] bg-[linear-gradient(90deg,transparent,hsl(210_80%_96%/0.28),transparent)]" />
+        </motion.div>
         {/* Faint grid, and top/bottom fades so the band has no hard seams */}
         <div className="grid-faint absolute inset-0 opacity-60" />
         <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-background to-transparent" />
