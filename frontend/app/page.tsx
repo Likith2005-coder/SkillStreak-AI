@@ -15,6 +15,8 @@ import { HeroMidnight } from "@/components/landing/HeroMidnight";
 import { DomainMarquee } from "@/components/landing/DomainMarquee";
 import { ArsenalStage } from "@/components/landing/ArsenalStage";
 import { CompanionBot } from "@/components/landing/CompanionBot";
+import { BoltOrbit } from "@/components/landing/BoltOrbit";
+import { FooterWordmark } from "@/components/landing/FooterWordmark";
 
 // Marketing landing page: identical for every (logged-out) visitor and changes
 // infrequently. Serve the pre-rendered HTML from cache and regenerate at most
@@ -53,6 +55,8 @@ export default function LandingPage() {
         >
           Nine domains. <span className="font-serif-accent text-primary">Pick one, or all of them.</span>
         </MaskHeading>
+        {/* The bolt with the nine domains in orbit: assembles as it scrolls in. */}
+        <BoltOrbit className="-mt-6 mb-2 hidden h-[400px] lg:block" />
         <DomainMarquee />
       </section>
 
@@ -185,7 +189,7 @@ export default function LandingPage() {
       <BurstSection />
 
       {/* ── Footer ────────────────────────────────────────────── */}
-      <footer className="relative border-t border-white/[0.06] px-4 py-10 text-sm text-muted-foreground lg:px-12">
+      <footer className="relative border-t border-white/[0.06] px-4 pt-10 text-sm text-muted-foreground lg:px-12">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5">
             <span
@@ -217,6 +221,9 @@ export default function LandingPage() {
               ),
             )}
           </nav>
+        </div>
+        <div className="-mx-4 mt-10 lg:-mx-12">
+          <FooterWordmark />
         </div>
       </footer>
     </main>

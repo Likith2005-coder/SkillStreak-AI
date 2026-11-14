@@ -49,7 +49,8 @@ Domain colours (`lib/domain-style.ts`): `text-X-300` on dark, `bg-X-500/15` well
   terminal. Not for headings or decorative kickers: card and section headings are
   sentence-case sans.
 
-No gradient text: `.gradient-text` is solid volt.
+No gradient text: `.gradient-text` is solid volt. One exception: the decorative, aria-hidden
+metal wordmark at the very bottom of the landing footer (`FooterWordmark`).
 
 ## Emphasis
 
