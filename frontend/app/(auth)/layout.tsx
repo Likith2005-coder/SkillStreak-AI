@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { Zap } from "lucide-react";
+import { BrandBadge } from "@/components/brand/BrandBadge";
 import { useBootstrapUser } from "@/hooks/useUser";
 import { Mascot } from "@/components/playground/Mascot";
 import { AuthFormProvider } from "./auth-form-context";
@@ -23,12 +23,7 @@ function Wordmark() {
       href="/"
       className="focus-ring inline-flex items-center gap-2 rounded-lg font-display text-xl text-foreground"
     >
-      <span
-        aria-hidden
-        className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.4),0_0_18px_-2px_hsl(var(--primary)/0.7)]"
-      >
-        <Zap className="h-4 w-4" fill="currentColor" strokeWidth={1.5} />
-      </span>
+      <BrandBadge />
       <span>
         SkillStreak<span className="ml-1 text-muted-foreground">AI</span>
       </span>

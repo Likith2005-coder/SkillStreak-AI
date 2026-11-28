@@ -785,3 +785,55 @@
   }
 }
 
+
+/* ── Brand badge (components/brand/BrandBadge) ─────────────────────
+   The mark on its volt tile. `data-motion="on"` is set by the component
+   only when useReducedMotionSafe() allows it, so none of the movement
+   below can run for a reduced-motion user. */
+.brand-badge {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 0 18px -2px hsl(var(--primary) / 0.7);
+  transition: box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+a:hover .brand-badge,
+.brand-badge:hover {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 0 26px 0 hsl(var(--primary) / 0.85);
+}
+.brand-badge[data-motion="on"]::after {
+  content: "";
+  position: absolute;
+  inset: -30%;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 42%, rgb(255 255 255 / 0.7) 50%, transparent 58%);
+  transform: translateX(-110%);
+  animation: brand-sweep 7s cubic-bezier(0.22, 1, 0.36, 1) 2.5s infinite;
+}
+a:hover .brand-badge[data-motion="on"],
+.brand-badge[data-motion="on"]:hover {
+  transform: translateY(-1px) scale(1.05);
+}
+a:hover .brand-badge[data-motion="on"] .brand-mark-path,
+.brand-badge[data-motion="on"]:hover .brand-mark-path {
+  animation: brand-draw 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+a:hover .brand-badge[data-motion="on"] .brand-mark-node,
+.brand-badge[data-motion="on"]:hover .brand-mark-node {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: brand-node 0.35s cubic-bezier(0.22, 1, 0.36, 1) 0.4s both;
+}
+@keyframes brand-sweep {
+  0%, 78% { transform: translateX(-110%); }
+  100% { transform: translateX(110%); }
+}
+@keyframes brand-draw {
+  from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  to { stroke-dasharray: 1; stroke-dashoffset: 0; }
+}
+@keyframes brand-node {
+  from { transform: scale(0); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}

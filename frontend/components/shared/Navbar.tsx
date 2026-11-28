@@ -13,6 +13,7 @@
  * On phones the five destinations live in the MobileTabBar instead.
  */
 
+import { BrandBadge } from "@/components/brand/BrandBadge";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -82,12 +83,7 @@ export function Navbar() {
           href="/dashboard"
           className="focus-ring flex shrink-0 items-center gap-2 rounded-lg font-display text-[1.15rem] text-foreground"
         >
-          <span
-            aria-hidden
-            className="grid h-7 w-7 place-items-center rounded-lg bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.4),0_0_18px_-2px_hsl(var(--primary)/0.7)]"
-          >
-            <Flame className="h-4 w-4" fill="currentColor" strokeWidth={2} />
-          </span>
+          <BrandBadge />
           <span className="hidden sm:inline">
             SkillStreak<span className="font-serif-accent text-[1.3rem] text-primary"> AI</span>
           </span>

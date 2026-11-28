@@ -52,6 +52,25 @@ Domain colours (`lib/domain-style.ts`): `text-X-300` on dark, `bg-X-500/15` well
 No gradient text: `.gradient-text` is solid volt. One exception: the decorative, aria-hidden
 metal wordmark at the very bottom of the landing footer (`FooterWordmark`).
 
+## Brand mark
+
+"The Trace": one continuous path that climbs a 24-unit grid in three rows and stops short of a
+detached node. The path is the streak, the rows are the levels, the node is today's lesson; as
+a whole it reads as the S of SkillStreak. Rows at y = 5, 12, 19, columns at x = 6 and 18, every
+bend a 3-unit 45° chamfer, stroke 3.6 with butt ends and miter joins, node r = 2.1.
+
+- One source of truth: `components/brand/geometry.ts` (points, outline, waypoints). `Mark`
+  draws it in `currentColor`; `BrandBadge` is the mark in dark ink on a volt tile beside the
+  wordmark. `app/icon.svg` is the same path in volt on `#05070d`. Never hand-draw it elsewhere,
+  and never use a lucide icon as the logo.
+- Colour: volt on the dark ground, or dark ink on a volt tile. No gradients, no outline version.
+- Motion: the badge has a slow light sweep at rest, and on hover the path redraws from its
+  tail and the node lands. `LandingIntro` constructs it on its real grid (rows, columns,
+  chamfer lines, eight waypoints), strokes the outline in, ignites the fill, then lights the
+  node. `MarkOrbit` is the 3D version: the path draws itself as it scrolls in, the node lands
+  last, nine domain nodes orbit, and a band of light crosses it every 6 s. Reduced motion gets
+  the still mark in all three places.
+
 ## Emphasis
 
 - Emphasis stays scarce: one emphasised element per region. Role colours appear only where

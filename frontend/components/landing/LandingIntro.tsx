@@ -4,9 +4,11 @@
  * "Signal Boot" — cinematic landing intro.
  *
  * A drafting-table boot sequence: blueprint construction guides draw
- * themselves across a deep-ink screen, every guide passing through a vertex
- * of the streak bolt they are about to define. The bolt strokes itself in,
- * ignites with a tube-flicker fill, the wordmark rises letter-by-letter,
+ * themselves across a deep-ink screen: the three rows, the columns and the
+ * 45° chamfer lines the SkillStreak mark is built on, with a waypoint for
+ * each domain along its path. The mark's outline strokes itself in, ignites
+ * with a tube-flicker fill, its node lights a beat later and throws a ring,
+ * a band of light crosses the finished mark, the wordmark rises letter-by-letter,
  * then the whole overlay lifts like a curtain — and only at that moment do
  * the nav + hero play their entrances (via introBus), so the page powers on
  * in one continuous move.
@@ -21,6 +23,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useReducedMotionSafe as useReducedMotion } from "@/hooks/useReducedMotionSafe";
+import { MARK_NODE, MARK_OUTLINE, MARK_POINTS, MARK_ROWS, MARK_COLS, MARK_WAYPOINTS, type Pt } from "@/components/brand/geometry";
 import { introBus } from "./introBus";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -33,7 +36,7 @@ const T = {
   guides: 0.2,
   circles: 0.55,
   ticks: 1.05,
-  bolt: 1.2,
+  mark: 1.2,
   flash: 2.0,
   word: 2.2,
   status: 2.7,
@@ -44,25 +47,33 @@ const T = {
   failsafe: 6.5,
 };
 
-/* ── Bolt geometry ─────────────────────────────────────────────
-   All guides pass through these vertices — the glyph is visibly
-   *constructed* by the drafting lines, not placed on top of them. */
-const BOLT =
-  "M 408 150 L 272 400 L 352 400 L 312 570 L 448 320 L 368 320 Z";
-const VERTICES: Array<[number, number]> = [
-  [408, 150],
-  [272, 400],
-  [352, 400],
-  [312, 570],
-  [448, 320],
-  [368, 320],
-];
-const H_GUIDES = [150, 320, 400, 570];
-const V_GUIDES = [272, 360, 448];
-const DIAGONALS: Array<[number, number, number, number]> = [
-  [483, 12, 170, 588], // extension of the P1→P2 edge
-  [530, 170, 258, 670], // extension of the P5→P4 edge
-];
+/* ── Mark geometry ─────────────────────────────────────────────
+   The mark's 24-unit grid (components/brand/geometry) scaled onto the
+   720 drafting sheet. Every guide below is one the mark is really built
+   on, so the glyph is visibly *constructed* by the drafting lines, not
+   placed on top of them. */
+const K = 22;
+const at = (v: number) => 360 + (v - 12) * K;
+const on = ([x, y]: Pt): Pt => [at(x), at(y)];
+const OUTLINE = MARK_OUTLINE.map(on)
+  .map(([x, y], i) => `${i ? "L" : "M"} ${x.toFixed(1)} ${y.toFixed(1)}`)
+  .join(" ") + " Z";
+const VERTICES = MARK_POINTS.map(on);
+const WAYPOINTS = MARK_WAYPOINTS.slice(0, -1).map(on);
+const NODE = { x: at(MARK_NODE.cx), y: at(MARK_NODE.cy), r: MARK_NODE.r * K };
+const H_GUIDES = MARK_ROWS.map(at);
+const V_GUIDES = MARK_COLS.map(at);
+// The four chamfers (every diagonal segment of the path), extended both ways.
+const DIAGONALS: Array<[number, number, number, number]> = VERTICES.slice(1)
+  .map((b, i) => [VERTICES[i], b] as const)
+  .filter(([a, b]) => a[0] !== b[0] && a[1] !== b[1])
+  .map(([a, b]) => {
+    const dx = Math.sign(b[0] - a[0]) * 120;
+    const dy = Math.sign(b[1] - a[1]) * 120;
+    return [a[0] - dx, a[1] - dy, b[0] + dx, b[1] + dy];
+  });
+// Circle through the tail's outer corner, the point furthest from centre.
+const RADIUS = Math.round(Math.max(...MARK_OUTLINE.map(on).map(([x, y]) => Math.hypot(x - 360, y - 360))));
 
 const WORD = "SKILLSTREAK";
 
@@ -202,7 +213,7 @@ export function LandingIntro() {
 
         {/* Status line */}
         <motion.p
-          className="mt-5 font-mono text-[11px] uppercase tracking-[0.42em] text-primary"
+          className="mt-5 text-center font-mono text-[11px] uppercase tracking-[0.42em] text-primary"
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: T.status, duration: 0.5, ease: EASE }}
@@ -247,7 +258,19 @@ function BlueprintGlyph() {
       fill="none"
       className="h-[min(44vh,360px)] w-auto max-w-[86vw]"
     >
-      {/* Construction guides — dim to a whisper once the bolt ignites */}
+      <defs>
+        <clipPath id="intro-mark-clip">
+          <path d={OUTLINE} />
+          <circle cx={NODE.x} cy={NODE.y} r={NODE.r} />
+        </clipPath>
+        <linearGradient id="intro-mark-sweep" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="white" stopOpacity="0" />
+          <stop offset="0.5" stopColor="white" stopOpacity="0.85" />
+          <stop offset="1" stopColor="white" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+
+      {/* Construction guides — dim to a whisper once the mark ignites */}
       <motion.g
         stroke="hsl(var(--aurora-2) / 0.35)"
         strokeWidth="1"
@@ -255,6 +278,7 @@ function BlueprintGlyph() {
         animate={{ opacity: 0.28 }}
         transition={{ delay: T.flash, duration: 0.6, ease: EASE }}
       >
+        {/* The three rows the path climbs */}
         {H_GUIDES.map((y, i) => (
           <motion.line
             key={`h${y}`}
@@ -279,6 +303,7 @@ function BlueprintGlyph() {
             transition={{ delay: T.guides + 0.12 + i * 0.07, duration: 0.55, ease: EASE }}
           />
         ))}
+        {/* The 45° chamfer lines */}
         {DIAGONALS.map(([x1, y1, x2, y2], i) => (
           <motion.line
             key={`d${i}`}
@@ -288,24 +313,24 @@ function BlueprintGlyph() {
             y2={y2}
             initial={{ pathLength: 0 }}
             animate={{ pathLength: 1 }}
-            transition={{ delay: T.guides + 0.28 + i * 0.09, duration: 0.6, ease: EASE }}
+            transition={{ delay: T.guides + 0.28 + i * 0.06, duration: 0.6, ease: EASE }}
           />
         ))}
-        {/* Circumscribing circle through both bolt tips */}
+        {/* Circumscribing circle through the tail's outer corner */}
         <motion.circle
           cx="360"
           cy="360"
-          r="215"
+          r={RADIUS}
           initial={{ pathLength: 0 }}
           animate={{ pathLength: 1 }}
           transition={{ delay: T.circles, duration: 0.8, ease: EASE }}
         />
-        {/* Inner reference circle — violet for depth */}
+        {/* Reference circle around the node — violet for depth */}
         <motion.circle
-          cx="360"
-          cy="360"
-          r="120"
-          stroke="hsl(var(--aurora-1) / 0.4)"
+          cx={NODE.x}
+          cy={NODE.y}
+          r={NODE.r + 26}
+          stroke="hsl(var(--aurora-1) / 0.5)"
           strokeDasharray="4 8"
           initial={{ pathLength: 0 }}
           animate={{ pathLength: 1 }}
@@ -324,11 +349,11 @@ function BlueprintGlyph() {
           animate={{ opacity: 1 }}
           transition={{ delay: T.ticks, duration: 0.4 }}
         >
-          SS.BOOT_SEQ // v0.7
+          SS.BOOT_SEQ // v0.8
         </motion.text>
         <motion.text
           x="470"
-          y="632"
+          y="660"
           fill="hsl(var(--aurora-3) / 0.55)"
           stroke="none"
           fontFamily="ui-monospace, monospace"
@@ -338,9 +363,9 @@ function BlueprintGlyph() {
           animate={{ opacity: 1 }}
           transition={{ delay: T.ticks + 0.12, duration: 0.4 }}
         >
-          R:215 · LOCK
+          R:{RADIUS} · LOCK
         </motion.text>
-        {/* Vertex ticks — the intersections the bolt will claim */}
+        {/* Vertex ticks — the grid intersections the path will turn on */}
         {VERTICES.map(([x, y], i) => (
           <motion.g
             key={`t${i}`}
@@ -348,43 +373,91 @@ function BlueprintGlyph() {
             strokeWidth="1.5"
             initial={{ opacity: 0, scale: 0.4 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: T.ticks + i * 0.05, duration: 0.3, ease: EASE }}
+            transition={{ delay: T.ticks + i * 0.03, duration: 0.3, ease: EASE }}
             style={{ transformOrigin: `${x}px ${y}px` }}
           >
             <line x1={x - 8} y1={y} x2={x + 8} y2={y} />
             <line x1={x} y1={y - 8} x2={x} y2={y + 8} />
           </motion.g>
         ))}
+        {/* Waypoints — eight along the path, the node is the ninth */}
+        {WAYPOINTS.map(([x, y], i) => (
+          <motion.circle
+            key={`w${i}`}
+            cx={x}
+            cy={y}
+            r="4"
+            stroke="none"
+            fill="hsl(var(--primary) / 0.9)"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: T.ticks + 0.1 + i * 0.04, duration: 0.25 }}
+          />
+        ))}
       </motion.g>
 
-      {/* Ignition shockwave */}
+      {/* Ignition ring — thrown from the node as it lights */}
       <motion.circle
-        cx="360"
-        cy="360"
-        r="215"
+        cx={NODE.x}
+        cy={NODE.y}
+        r={NODE.r + 26}
         stroke="hsl(var(--primary))"
         strokeWidth="1.5"
         initial={{ scale: 1, opacity: 0 }}
-        animate={{ scale: 1.55, opacity: [0, 0.55, 0] }}
-        transition={{ delay: T.flash, duration: 0.7, ease: "easeOut" }}
-        style={{ transformOrigin: "360px 360px" }}
+        animate={{ scale: 3.2, opacity: [0, 0.6, 0] }}
+        transition={{ delay: T.flash + 0.14, duration: 0.75, ease: "easeOut" }}
+        style={{ transformOrigin: `${NODE.x}px ${NODE.y}px` }}
       />
 
-      {/* The streak bolt — stroked in, then ignites with a tube flicker */}
-      <motion.path
-        d={BOLT}
-        stroke="hsl(var(--primary-bright))"
-        strokeWidth="4"
-        strokeLinejoin="round"
-        fill="hsl(var(--primary))"
-        style={{ filter: "drop-shadow(0 0 22px hsl(var(--primary) / 0.75))" }}
-        initial={{ pathLength: 0, fillOpacity: 0 }}
-        animate={{ pathLength: 1, fillOpacity: [0, 0.95, 0.25, 0.9] }}
-        transition={{
-          pathLength: { delay: T.bolt, duration: 0.8, ease: EASE },
-          fillOpacity: { delay: T.flash, duration: 0.45, times: [0, 0.4, 0.62, 1] },
-        }}
-      />
+      {/* The mark — outline stroked in from the tail, then ignites with a tube flicker */}
+      <g style={{ filter: "drop-shadow(0 0 22px hsl(var(--primary) / 0.7))" }}>
+        <motion.path
+          d={OUTLINE}
+          stroke="hsl(var(--primary-bright))"
+          strokeWidth="3"
+          strokeLinejoin="miter"
+          fill="hsl(var(--primary))"
+          initial={{ pathLength: 0, fillOpacity: 0 }}
+          animate={{ pathLength: 1, fillOpacity: [0, 0.95, 0.25, 1] }}
+          transition={{
+            pathLength: { delay: T.mark, duration: 0.8, ease: EASE },
+            fillOpacity: { delay: T.flash, duration: 0.45, times: [0, 0.4, 0.62, 1] },
+          }}
+        />
+        {/* The node: drawn last, lit a beat after the path */}
+        <motion.circle
+          cx={NODE.x}
+          cy={NODE.y}
+          r={NODE.r}
+          stroke="hsl(var(--primary-bright))"
+          strokeWidth="3"
+          fill="hsl(var(--primary))"
+          initial={{ pathLength: 0, fillOpacity: 0 }}
+          animate={{ pathLength: 1, fillOpacity: [0, 1, 0.3, 1] }}
+          transition={{
+            pathLength: { delay: T.mark + 0.5, duration: 0.4, ease: EASE },
+            fillOpacity: { delay: T.flash + 0.14, duration: 0.4, times: [0, 0.4, 0.62, 1] },
+          }}
+        />
+      </g>
+
+      {/* Resolve: one band of light crosses the finished mark */}
+      <g clipPath="url(#intro-mark-clip)">
+        <g transform="skewX(-20)">
+          <motion.rect
+            y="100"
+            width="150"
+            height="520"
+            fill="url(#intro-mark-sweep)"
+            initial={{ x: 150, opacity: 0 }}
+            animate={{ x: 860, opacity: [0, 1, 1, 0] }}
+            transition={{
+              x: { delay: T.flash + 0.4, duration: 0.9, ease: EASE },
+              opacity: { delay: T.flash + 0.4, duration: 0.9, times: [0, 0.1, 0.8, 1] },
+            }}
+          />
+        </g>
+      </g>
     </svg>
   );
 }

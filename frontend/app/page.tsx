@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRight, Bot, ShieldCheck, Terminal, Zap } from "lucide-react";
+import { ArrowRight, Bot, ShieldCheck, Terminal } from "lucide-react";
+import { BrandBadge } from "@/components/brand/BrandBadge";
 import { Button } from "@/components/ui/button";
 import { LandingIntro } from "@/components/landing/LandingIntro";
 import { LandingNav } from "@/components/landing/LandingNav";
@@ -15,7 +16,7 @@ import { HeroMidnight } from "@/components/landing/HeroMidnight";
 import { DomainMarquee } from "@/components/landing/DomainMarquee";
 import { ArsenalStage } from "@/components/landing/ArsenalStage";
 import { CompanionBot } from "@/components/landing/CompanionBot";
-import { BoltOrbit } from "@/components/landing/BoltOrbit";
+import { MarkOrbit } from "@/components/landing/MarkOrbit";
 import { FooterWordmark } from "@/components/landing/FooterWordmark";
 
 // Marketing landing page: identical for every (logged-out) visitor and changes
@@ -55,8 +56,8 @@ export default function LandingPage() {
         >
           Nine domains. <span className="font-serif-accent text-primary">Pick one, or all of them.</span>
         </MaskHeading>
-        {/* The bolt with the nine domains in orbit: assembles as it scrolls in. */}
-        <BoltOrbit className="-mt-6 mb-2 hidden h-[400px] lg:block" />
+        {/* The mark with the nine domains in orbit: it draws itself as it scrolls in. */}
+        <MarkOrbit className="-mt-6 mb-2 hidden h-[400px] lg:block" />
         <DomainMarquee />
       </section>
 
@@ -192,12 +193,7 @@ export default function LandingPage() {
       <footer className="relative border-t border-white/[0.06] px-4 pt-10 text-sm text-muted-foreground lg:px-12">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5">
-            <span
-              aria-hidden
-              className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.4),0_0_18px_-2px_hsl(var(--primary)/0.7)]"
-            >
-              <Zap className="h-4 w-4" fill="currentColor" strokeWidth={1.5} />
-            </span>
+            <BrandBadge />
             <span className="font-display text-base text-foreground">
               SkillStreak<span className="ml-1 text-muted-foreground">AI</span>
             </span>

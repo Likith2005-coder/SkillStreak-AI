@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { useReducedMotionSafe as useReducedMotion } from "@/hooks/useReducedMotionSafe";
-import { Zap } from "lucide-react";
+import { BrandBadge } from "@/components/brand/BrandBadge";
 import { Button } from "@/components/ui/button";
 import { useIntroDone } from "./introBus";
 
@@ -54,12 +54,7 @@ export function LandingNav() {
           href="/"
           className="focus-ring group inline-flex items-center gap-2 rounded-lg font-display text-xl text-foreground"
         >
-          <span
-            aria-hidden
-            className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.4),0_0_18px_-2px_hsl(var(--primary)/0.7)]"
-          >
-            <Zap className="h-4 w-4" fill="currentColor" strokeWidth={1.5} />
-          </span>
+          <BrandBadge />
           <span>
             SkillStreak<span className="ml-1 text-muted-foreground">AI</span>
           </span>
