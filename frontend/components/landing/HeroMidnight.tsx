@@ -15,10 +15,21 @@
  * and fades while the aurora dims — the camera pulling away. Scroll-linked
  * motion values only (transform/opacity), no per-frame React renders.
  *
+ * Interaction (all of it off under reduced motion):
+ *   - the aurora answers the cursor: it bows toward it, a flick drags and
+ *     twists it, and the pointer's path burns in as a decaying volt streak
+ *   - the headline is a field of sprung letters that lean away from the
+ *     cursor and warm toward volt
+ *   - a click anywhere sends a shockwave through the light and the letters;
+ *     press and hold to charge a bigger one
+ *   - the CTAs are magnetic, with a sheen that tracks the cursor
+ *   - phones: tap for the ring and the letter wave, and the light leans with
+ *     the device where no permission prompt is needed
+ *
  * Reduced motion: everything in place and still, no scroll cue.
  */
 
-import { useRef } from "react";
+import { useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { motion, useScroll, useTransform, type Variants } from "framer-motion";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
@@ -27,6 +38,8 @@ import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
 import { AuroraShader } from "./AuroraShader";
 import { RotatingWord } from "./RotatingWord";
 import { useIntroDone } from "./introBus";
+import { heroCharge, heroFx } from "./heroFx";
+import { Chars, Magnetic, PulseRings, useLetterField, useTiltLight } from "./HeroInteractive";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 const WORD_STAGGER = 0.07;
@@ -74,8 +87,39 @@ export function HeroMidnight() {
   const lightScale = useTransform(scrollYProgress, [0, 1], [1, 1.08]);
   const cueOpacity = useTransform(scrollYProgress, [0, 0.08], [1, 0]);
 
+  // The pointer's field: letters that move, light that leans on phones.
+  const h1 = useRef<HTMLHeadingElement>(null);
+  const tilt = useRef<HTMLDivElement>(null);
+  useLetterField(h1, show && !reduce);
+  useTiltLight(tilt, !reduce);
+
+  // A press on open space charges; the release sends the shockwave. Presses
+  // on links and buttons are left alone, and a touch that turns into a
+  // scroll (pointercancel) fires nothing.
+  const onDown = (e: ReactPointerEvent<HTMLElement>) => {
+    if (reduce || e.button !== 0 || (e.target as Element).closest("a,button")) return;
+    heroFx.downAt = performance.now();
+  };
+  const onUp = (e: ReactPointerEvent<HTMLElement>) => {
+    if (!heroFx.downAt) return;
+    const strength = 1 + 1.2 * heroCharge(performance.now());
+    heroFx.downAt = 0;
+    heroFx.pulse({ x: e.clientX, y: e.clientY, strength });
+  };
+  const onAbort = () => {
+    heroFx.downAt = 0;
+  };
+
   return (
-    <section ref={hero} className="relative isolate flex min-h-[100svh] flex-col overflow-hidden" aria-labelledby="hero-h">
+    <section
+      ref={hero}
+      onPointerDown={onDown}
+      onPointerUp={onUp}
+      onPointerCancel={onAbort}
+      onPointerLeave={onAbort}
+      className="relative isolate flex min-h-[100svh] flex-col overflow-hidden"
+      aria-labelledby="hero-h"
+    >
       {/* ── Light: brightens in on the opening, dims as the camera pulls back ── */}
       <motion.div
         aria-hidden
@@ -88,13 +132,21 @@ export function HeroMidnight() {
           animate={{ opacity: show ? 1 : 0.3 }}
           transition={{ duration: reduce ? 0 : 1.8, ease: EASE }}
         >
-          <AuroraShader className="absolute inset-x-0 top-0 h-[108%]" />
+          <div
+            ref={tilt}
+            className="absolute inset-0"
+            style={{ transform: "translate3d(var(--tilt-x, 0px), var(--tilt-y, 0px), 0)" }}
+          >
+            <AuroraShader className="absolute inset-x-0 top-0 h-[108%]" />
+          </div>
         </motion.div>
         <div className="grid-faint absolute inset-0" />
       </motion.div>
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-[38%] bg-gradient-to-b from-transparent to-background" />
       {/* a soft dark pool behind the copy keeps body text legible over the light */}
       <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[62svh] w-[min(60rem,110vw)] -translate-x-1/2 -translate-y-[42%] rounded-full bg-[radial-gradient(closest-side,hsl(var(--background)/0.8),transparent)]" />
+
+      <PulseRings />
 
       {/* ── Copy: vertically centred in the first screen ── */}
       <motion.div
@@ -103,27 +155,31 @@ export function HeroMidnight() {
       >
         <motion.h1
           id="hero-h"
+          ref={h1}
           variants={headline}
           initial="hidden"
           animate={state}
-          className="font-display text-[clamp(2.5rem,8vw,6rem)] leading-[0.95] text-foreground [text-wrap:balance]"
+          className="font-display text-[clamp(2.5rem,8vw,6rem)] leading-[0.95] text-foreground select-none [text-wrap:balance]"
         >
           <motion.span variants={word} className="inline-block">
-            Master
+            <Chars text="Master" />
           </motion.span>{" "}
           <motion.span variants={word} className="inline-block">
-            <RotatingWord
-              className="text-foreground"
-              words={["tech", "Cyber", "Web Dev", "AI", "ML", "Data", "Cloud", "DevOps", "Web3", "IoT"]}
-            />
+            {/* The rotating word moves in the field as one body. */}
+            <span data-hero-char="" className="inline-block will-change-transform">
+              <RotatingWord
+                className="text-foreground"
+                words={["tech", "Cyber", "Web Dev", "AI", "ML", "Data", "Cloud", "DevOps", "Web3", "IoT"]}
+              />
+            </span>
           </motion.span>
           <br />
           <motion.span variants={word} className="inline-block">
-            one
+            <Chars text="one" />
           </motion.span>{" "}
           {/* "streak" lands with the others, then its glow comes on last. */}
           <motion.span variants={word} className="relative inline-block pr-1 font-serif-accent text-primary">
-            streak
+            <Chars text="streak" tint={false} />
             <motion.span
               aria-hidden
               className="pointer-events-none absolute inset-0 pr-1 text-primary [text-shadow:0_0_22px_hsl(var(--primary)/0.75),0_0_60px_hsl(var(--primary)/0.35)]"
@@ -131,16 +187,16 @@ export function HeroMidnight() {
               animate={show ? { opacity: reduce ? 0.8 : [0, 1, 0.8] } : { opacity: 0 }}
               transition={reduce ? { duration: 0 } : { duration: 1.4, delay: AFTER_WORDS + 0.25, times: [0, 0.45, 1], ease: "easeOut" }}
             >
-              streak
+              <Chars text="streak" tint={false} decorative />
             </motion.span>
           </motion.span>{" "}
           {/* Phones break after "streak" so the line never ends on a lone "time." */}
           <br className="sm:hidden" />
           <motion.span variants={word} className="inline-block">
-            at
+            <Chars text="at" />
           </motion.span>{" "}
           <motion.span variants={word} className="inline-block">
-            a time.
+            <Chars text="a time." />
           </motion.span>
         </motion.h1>
 
@@ -161,14 +217,18 @@ export function HeroMidnight() {
           data-bot-avoid=""
           className="mt-9 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row"
         >
-          <Button asChild size="lg" className="w-full sm:w-auto">
-            <Link href="/register">
-              Start learning free <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
-          </Button>
-          <Button asChild size="lg" variant="outline" className="w-full sm:w-auto">
-            <Link href="/login">I have an account</Link>
-          </Button>
+          <Magnetic className="w-full sm:w-auto">
+            <Button asChild size="lg" className="w-full sm:w-auto">
+              <Link href="/register">
+                Start learning free <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+            </Button>
+          </Magnetic>
+          <Magnetic className="w-full sm:w-auto" strength={0.22} sheen="hsl(var(--primary) / 0.2)">
+            <Button asChild size="lg" variant="outline" className="w-full sm:w-auto">
+              <Link href="/login">I have an account</Link>
+            </Button>
+          </Magnetic>
         </motion.div>
 
         <motion.p

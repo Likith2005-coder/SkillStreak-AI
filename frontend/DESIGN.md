@@ -105,7 +105,19 @@ shadow, volt focus ring. shadcn/radix primitives, `cva`, `cn()`, `sonner`, `luci
 
 framer-motion; ease `cubic-bezier(0.22, 1, 0.36, 1)`. Entrances rise out of a blur; rewards
 spring; a headline number counts up. The hero copy scales back and fades as you scroll away,
-and SignalBot follows from the bottom-right corner. View transitions (`next-view-transitions`)
+and SignalBot follows from the bottom-right corner.
+
+The landing hero answers the pointer (`HeroMidnight`, `HeroInteractive`, `heroFx`), all inside
+the one `AuroraShader` context as extra uniforms: the curtains bow toward the cursor and a flick
+drags and twists them; the pointer's path burns in as a volt streak that decays in ~0.6 s; a
+click sends a shockwave ring through the light, and press-and-hold charges a bigger one. The
+headline is a field of sprung letters (transform only, one rAF that sleeps at rest) that lean
+away from the cursor, warm toward volt, and ride the shockwave. The two CTAs are magnetic with a
+sheen that tracks the cursor. Phones get the tap ring and letter wave in the DOM, and the CSS
+aurora leans with device tilt where no permission prompt is needed. Scrolling out narrows and
+stretches the aurora. Reduced motion gets none of this: a still frame and still type.
+
+View transitions (`next-view-transitions`)
 morph a domain card into its roadmap header.
 Every animation goes through `useReducedMotionSafe()`, and reduced motion gets a still or
 crossfade alternative. This is a hard invariant.
