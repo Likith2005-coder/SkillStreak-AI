@@ -63,3 +63,6 @@ backend/prisma/migrations/dev.db*
 
 # Windows shortcuts
 *.lnk
+
+# Vercel CLI links
+.vercel

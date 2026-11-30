@@ -1,0 +1,16 @@
+# Not needed to build or run the site
+*.docx
+*.pptx
+*.pdf
+*.lnk
+docs
+planning
+.playwright-mcp
+.impeccable
+.claude
+**/.next
+**/.next-dev
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
