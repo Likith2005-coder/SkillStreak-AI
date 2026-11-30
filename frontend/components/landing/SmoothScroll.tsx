@@ -16,6 +16,9 @@ export function SmoothScroll() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    // Phones and tablets: native touch scrolling is already smooth and runs
+    // off the main thread. Lenis would only add a rAF loop that never sleeps.
+    if (window.matchMedia?.("(pointer: coarse)").matches) return;
 
     let raf: number | null = null;
     let lenis: { raf(time: number): void; destroy(): void } | null = null;

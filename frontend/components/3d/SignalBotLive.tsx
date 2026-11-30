@@ -303,18 +303,17 @@ export function SignalBotLive({
     const cur = { x: 0, y: 0 };
     const vel = { x: 0, y: 0 };
 
+    const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
     const frame = (now: number) => {
       raf = 0;
       const dt = Math.min(1 / 30, (now - last) / 1000);
       last = now;
 
-      const r = el.getBoundingClientRect();
-      const cx = r.left + r.width / 2;
-      const cy = r.top + r.height * 0.42;
-
       const t = store.typing;
       const typing = !!t.el?.isConnected && now - t.at < 1600;
-      const scrolling = now - store.scroll.at < 450;
+      // On touch screens the bot doesn't track the scroll: re-drawing its SVG
+      // every frame of a swipe made phones stutter. Taps and drags still play.
+      const scrolling = !coarse && now - store.scroll.at < 450;
       const hover = store.hoverEl?.isConnected ? store.hoverEl : null;
       const dragging = drag.current.active;
 
@@ -334,6 +333,12 @@ export function SignalBotLive({
       } else {
         const look = typing ? t.el!.getBoundingClientRect() : hover && !dragging ? hover.getBoundingClientRect() : null;
         if (look || store.has) {
+          // Measured only when the bot is actually aiming at something. A
+          // layout read on every frame of a scroll (the branch above) forced
+          // a full page layout per frame and made phones stutter.
+          const r = el.getBoundingClientRect();
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height * 0.42;
           const px = look ? look.left + Math.min(look.width / 2, 140) : store.x;
           const py = look ? look.top + look.height / 2 : store.y;
           const dx = px - cx;

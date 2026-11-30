@@ -135,20 +135,17 @@ export function BurstSection() {
 
       {/* Slow aurora curtains drifting across the band */}
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <motion.div
-          className="absolute -left-[10%] top-[8%] h-[55%] w-[55%] rounded-full bg-[radial-gradient(closest-side,hsl(var(--aurora-1)/0.22),transparent)] blur-3xl"
-          animate={reduced || !animate ? undefined : { x: ["0%", "14%", "0%"], y: ["0%", "6%", "0%"] }}
-          transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
-        />
-        <motion.div
-          className="absolute -right-[12%] bottom-[4%] h-[60%] w-[55%] rounded-full bg-[radial-gradient(closest-side,hsl(var(--aurora-3)/0.16),transparent)] blur-3xl"
-          animate={reduced || !animate ? undefined : { x: ["0%", "-12%", "0%"], y: ["0%", "-5%", "0%"] }}
-          transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
-        />
+        {/* The radial gradients are already soft-edged, so no blur filter:
+            a 64px blur re-rasterised on every frame of a JS-driven drift was
+            the heaviest thing on this screen for phones. The drift runs on
+            the compositor via the shared aurora-css keyframes, which also
+            pause under reduced motion. */}
+        <div className="aurora-css absolute -left-[10%] top-[8%] h-[55%] w-[55%] rounded-full bg-[radial-gradient(closest-side,hsl(var(--aurora-1)/0.22),transparent)]" />
+        <div className="aurora-css aurora-css-b absolute -right-[12%] bottom-[4%] h-[60%] w-[55%] rounded-full bg-[radial-gradient(closest-side,hsl(var(--aurora-3)/0.16),transparent)]" />
         {/* Light beam: a wide soft shaft with a narrow bright core, brightest
             at its source (top) and falling off down its length. */}
         <motion.div
-          className="absolute left-1/2 top-1/2 -ml-[30rem] -mt-[90vmax] h-[180vmax] w-[60rem] will-change-transform [mask-image:linear-gradient(180deg,#000_18%,transparent_82%)]"
+          className="absolute left-1/2 top-1/2 -ml-[12rem] -mt-[70vh] h-[140vh] w-[24rem] will-change-transform [mask-image:linear-gradient(180deg,#000_18%,transparent_82%)] sm:-ml-[30rem] sm:-mt-[90vmax] sm:h-[180vmax] sm:w-[60rem]"
           style={reduced ? { rotate: 34, x: "6vw" } : { rotate: 34, x: beamX, opacity: beamOpacity }}
         >
           <div className="absolute inset-0 bg-[linear-gradient(90deg,transparent,hsl(var(--aurora-2)/0.10)_22%,hsl(210_60%_92%/0.24)_48%,hsl(var(--aurora-3)/0.10)_66%,transparent)]" />

@@ -45,7 +45,7 @@ export function LandingNav() {
       transition={{ duration: reduce ? 0 : 0.6, ease: EASE }}
       className={`vt-nav fixed inset-x-0 top-0 z-50 border-b transition-[background-color,border-color,backdrop-filter] duration-300 ${
         scrolled
-          ? "border-white/[0.07] bg-background/70 backdrop-blur-xl backdrop-saturate-150"
+          ? "border-white/[0.07] bg-background/95 md:bg-background/70 md:backdrop-blur-xl md:backdrop-saturate-150"
           : "border-transparent bg-transparent"
       }`}
     >

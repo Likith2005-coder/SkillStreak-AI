@@ -50,6 +50,10 @@ export function CompanionBot() {
   const smooth = useSpring(velocity, { stiffness: 220, damping: 32, mass: 0.6 });
   const y = useTransform(smooth, [-2600, 0, 2600], [12, 0, -12], { clamp: true });
   const rotate = useTransform(smooth, [-2600, 0, 2600], [-7, 0, 7], { clamp: true });
+  // Touch screens skip the scroll lean: a spring re-rendering the dock on
+  // every frame of a swipe was part of the phone scroll stutter.
+  const [coarse, setCoarse] = useState(false);
+  useEffect(() => setCoarse(window.matchMedia?.("(pointer: coarse)").matches ?? false), []);
 
   if (!introDone) return null;
 
@@ -79,7 +83,7 @@ export function CompanionBot() {
             animate={tucked ? { x: "62%", rotate: -14 } : { x: "0%", rotate: 0 }}
             transition={{ type: "spring", stiffness: 260, damping: 24 }}
           >
-            <motion.div className="h-full w-full" style={{ y, rotate, transformOrigin: "50% 85%" }}>
+            <motion.div className="h-full w-full" style={coarse ? undefined : { y, rotate, transformOrigin: "50% 85%" }}>
               <div className="anim-bob-6 h-full w-full">{bot}</div>
             </motion.div>
           </motion.div>
