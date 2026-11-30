@@ -35,8 +35,14 @@ let preGenerated: Record<string, string> | null = null;
 function getPreGenerated(): Record<string, string> {
   if (preGenerated !== null) return preGenerated;
   try {
-    const p = path.join(process.cwd(), "src", "data", "tool-guides.generated.json");
-    if (fs.existsSync(p)) {
+    // Next to this file's data folder (local tsx and Vercel), else the
+    // project root (compiled dist build).
+    const candidates = [
+      path.join(__dirname, "..", "data", "tool-guides.generated.json"),
+      path.join(process.cwd(), "src", "data", "tool-guides.generated.json"),
+    ];
+    const p = candidates.find((c) => fs.existsSync(c));
+    if (p) {
       preGenerated = JSON.parse(fs.readFileSync(p, "utf8")) as Record<string, string>;
       log.info("toolkit: loaded pre-generated guides", { count: Object.keys(preGenerated).length });
     } else {

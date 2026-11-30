@@ -11,6 +11,10 @@ import { errorHandler, notFoundHandler } from "./middleware/error.middleware";
 export function createApp() {
   const app = express();
 
+  // Behind Vercel's proxy the client IP arrives in X-Forwarded-For; trust
+  // one hop so the rate limiter keys on the real visitor, not the proxy.
+  if (process.env.VERCEL) app.set("trust proxy", 1);
+
   app.use(helmet());
   // Compress JSON/text responses (gzip) once they clear a small size
   // threshold. Negotiated automatically via the client's Accept-Encoding
