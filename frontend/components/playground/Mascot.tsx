@@ -25,6 +25,7 @@ export function Mascot({
   side = "right",
   className,
   quiet,
+  roam,
 }: {
   message?: string;
   /** Custom bubble content (e.g. a rotating tip); replaces `message`. */
@@ -36,6 +37,8 @@ export function Mascot({
   className?: string;
   /** The bot never says reactive lines. */
   quiet?: boolean;
+  /** The bot can be carried and thrown around the screen (see SignalBotLive). */
+  roam?: boolean;
 }) {
   const reduce = useReducedMotionSafe();
   const hasBubble = !!(bubble || message);
@@ -52,7 +55,7 @@ export function Mascot({
           className="absolute inset-x-[10%] bottom-0 h-1/3 rounded-full bg-[radial-gradient(closest-side,hsl(var(--aurora-3)/0.35),transparent)] blur-md"
         />
         <div className="anim-bob-6 relative h-full w-full">
-          <SignalBotLive className="h-full w-full" onSay={hasBubble ? onSay : undefined} quiet={quiet} />
+          <SignalBotLive className="h-full w-full" onSay={hasBubble ? onSay : undefined} quiet={quiet} roam={roam} />
         </div>
       </div>
       {hasBubble && (

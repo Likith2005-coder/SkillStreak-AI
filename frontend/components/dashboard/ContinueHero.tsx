@@ -9,7 +9,7 @@
 
 import { useEffect, useRef, type CSSProperties, type PointerEvent } from "react";
 import Link from "next/link";
-import { ArrowRight, Compass, Map as MapIcon } from "lucide-react";
+import { ArrowRight, Briefcase, Compass, Map as MapIcon } from "lucide-react";
 import type { ProgressOverview } from "@/lib/api";
 import { PathPreview } from "@/components/playground/PathPreview";
 import { Button } from "@/components/ui/button";
@@ -121,6 +121,22 @@ export function ContinueHero({
                   <Link href={`/domains/${rec.domain.slug}`}>View roadmap</Link>
                 </Button>
               </div>
+              {/* Interview prep is open from day one; this is its door on the
+                  opening screen (the story has a full chapter further down). */}
+              <Link
+                href={`/domains/${rec.domain.slug}/interview`}
+                data-bot-say="Interview prep. Open from day one."
+                className="focus-ring group mt-4 inline-flex min-h-[44px] w-fit items-center gap-2 rounded-lg text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <Briefcase className="h-4 w-4 text-grape" aria-hidden />
+                <span>
+                  <span className="text-foreground">Interview prep</span> for {rec.domain.name}
+                </span>
+                <ArrowRight
+                  className="h-4 w-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+                  aria-hidden
+                />
+              </Link>
             </>
           ) : overview ? (
             <>

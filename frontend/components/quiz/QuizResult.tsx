@@ -6,7 +6,8 @@ import confetti from "canvas-confetti";
 import { animate, motion } from "framer-motion";
 import { useReducedMotionSafe as useReducedMotion } from "@/hooks/useReducedMotionSafe";
 import { ArrowRight, Check, RotateCcw, X } from "lucide-react";
-import { SignalBotStatic } from "@/components/3d/SignalBotStatic";
+import { SignalBotLive } from "@/components/3d/SignalBotLive";
+import { botReact } from "@/components/mascot/bus";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { QuizBreakdownItem } from "@/lib/api";
@@ -54,6 +55,18 @@ export function QuizResult({ topicId, score, total, passed, breakdown, onRetake 
     return () => clearTimeout(t);
   }, [passed, score, total, reduce]);
 
+  // SignalBot takes the result personally: it eats the XP on a pass (and
+  // does a level-up flip on a perfect score) and droops on a miss. The face
+  // and the line still change under reduced motion; nothing jumps.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (score === total) botReact({ mood: "levelup", say: `${score} out of ${total}. Flawless.`, durationMs: 2800 });
+      else if (passed) botReact({ mood: "feed", say: "Topic cleared. XP tastes good.", durationMs: 2800 });
+      else botReact({ mood: "sad", say: "So close. Go again.", durationMs: 2600 });
+    }, 1100);
+    return () => clearTimeout(t);
+  }, [passed, score, total]);
+
   const percent = Math.round((score / total) * 100);
   const shownScore = useCountUp(score, reduce, 0.9, 0.2);
   const shownPct = useCountUp(percent, reduce, 1.1, 0.3);
@@ -89,10 +102,9 @@ export function QuizResult({ topicId, score, total, passed, breakdown, onRetake 
           initial={reduce ? false : { scale: 0.5, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ type: "spring", stiffness: 300, damping: 14 }}
-          className="relative h-24 w-24"
-          aria-hidden
+          className="relative z-10 h-24 w-24"
         >
-          <SignalBotStatic className="h-full w-full" />
+          <SignalBotLive className="h-full w-full" />
         </motion.div>
 
         <p className="label-mono mt-5 text-muted-foreground">{passed ? "Topic complete" : "Not passed yet"}</p>

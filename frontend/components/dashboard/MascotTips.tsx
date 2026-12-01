@@ -26,12 +26,15 @@ export function MascotTips({
   size = 104,
   className,
   bubbleClassName = "mb-4 w-[20rem] max-w-none",
+  roam,
 }: {
   domainSlug?: string;
   domainName?: string;
   size?: number;
   className?: string;
   bubbleClassName?: string;
+  /** The bot can be carried and thrown around the screen (see SignalBotLive). */
+  roam?: boolean;
 }) {
   const reduce = useReducedMotionSafe();
   const tips = useMemo(() => tipsFor(domainSlug), [domainSlug]);
@@ -114,6 +117,7 @@ export function MascotTips({
       side="left"
       className={className}
       bubbleClassName={bubbleClassName}
+      roam={roam}
     />
   );
 }

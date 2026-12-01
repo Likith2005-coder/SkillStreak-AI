@@ -117,10 +117,59 @@ sheen that tracks the cursor. Phones get the tap ring and letter wave in the DOM
 aurora leans with device tilt where no permission prompt is needed. Scrolling out narrows and
 stretches the aurora. Reduced motion gets none of this: a still frame and still type.
 
+SignalBot is a character, not an icon (`components/3d/SignalBotLive`, `components/mascot/*`).
+Beyond looking, blinking, dozing and being petted, it can be thrown (`roam` bots only: the two
+docks and the dashboard header): it tumbles under gravity, squashes and sparks off the screen
+edges, then springs back to its post. Press and hold charges a jump, a click on the antenna
+twangs it, scrubbing the cursor over it tickles it, and on a mouse its whole body leans toward
+the cursor. Pages talk to it over the bus (`botReact`): `feed` (XP gems fly into its mouth),
+`streak` (embers), `levelup` (ring and flip), `sad` (droop) as well as `celebrate` and `love`.
+Its lines stay under about 30 characters, plain, no emoji. Cost rules: its rAF loop sleeps when
+nothing moves and skips DOM writes when the pose is unchanged; it never measures in the frame
+loop's scroll path; on `(pointer: coarse)` it does not track scroll at all. A throw runs its own
+short rAF loop from one rect read at release.
+
+Scroll-linked 3D on the dashboard story is `cine` only (1024 px wide, 640 px tall) and follows
+rules learned by measuring this page. Every scene reads one shared scroll value through
+`useScrollRange()` (`components/dashboard/story/stage.tsx`), which maps it onto a range measured
+from layout once; twenty `useScroll({ target })` trackers re-measuring on every scroll event
+cost about 9 ms of script a frame. A scene writes a handful of transforms directly; fanning one
+value out to many nodes through an inherited CSS variable cost 10 ms or more of style
+recalculation a frame (the one exception is the road's marker fade, a small subtree). No springs
+on top of scroll values, no blurred shadows on very large 3D planes, and no scroll-linked
+transform or fade on a block that holds a running animation (the opening screen with its border
+beam cost 50 ms a frame that way). Every scene rests flat and readable with its buttons outside
+the animation. Phones get the same content with one-off transform and opacity reveals.
+
 View transitions (`next-view-transitions`)
 morph a domain card into its roadmap header.
 Every animation goes through `useReducedMotionSafe()`, and reduced motion gets a still or
 crossfade alternative. This is a hard invariant.
+
+## Dashboard story
+
+The dashboard is one working screen and then a story (`components/dashboard/story/*`). The
+opening screen (welcome, Continue, Today, the pulse row) is the app: it is never on a scroll
+camera and nothing in it waits for an animation. Below it, seven numbered chapters, each a
+`Chapter` with a mono counter, a plain sans title and one scene:
+
+1. The streak: twelve weeks as a tilted field, each active day an ember column that grows as it
+   scrolls in.
+2. The path: the roadmap as a road in perspective, pinned while the camera travels from a few
+   topics back to "you are here".
+3. The domains: nine domains on two rings round the mark, turning with scroll, beside the same
+   nine as a plain list.
+4. Interviews: the door to interview prep for the active domain; four cards dealt from a deck.
+5. The record: recent quizzes and weak areas.
+6. Trophies: the badge coverflow.
+7. Next: the closing shot, the one topic to do next and what it is worth.
+
+On `cine` screens a chapter body is on a camera (it swings up from a tilt, rests flat, tips away;
+the streak field and the road stage themselves instead) with an outlined chapter numeral drifting
+behind it; a chapter rail sits on the right edge from
+1400 px. Phones and reduced motion get the flat versions (heat grid, lit trail, ring cards, card
+grid). The serif accent appears once, in the last chapter title. SignalBot docks in the corner
+past the opening screen and says one `data-narrate` line per chapter.
 
 ## Copy
 

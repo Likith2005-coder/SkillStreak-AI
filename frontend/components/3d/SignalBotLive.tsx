@@ -16,6 +16,20 @@
  *             a 360° spin with a hop; drag it: it stretches and squeals,
  *             then springs home with a wobble; rest the cursor on its head
  *             for a second: blush + hearts
+ *   throw   — (`roam` bots: the dashboard and landing docks, the welcome
+ *             header) drag is free, and letting go with speed throws it: it
+ *             tumbles under gravity, bounces off the screen edges with a
+ *             squash and sparks, then springs back to its post. Grab it in
+ *             mid-air to catch it.
+ *   charge  — press and hold without moving: it crouches and winds up; let
+ *             go and it jumps as high as the charge, with a flip and a
+ *             shockwave ring at full power
+ *   poke    — click the antenna: it twangs and throws sparks
+ *   tickle  — scrub the cursor back and forth over it: it giggles and shakes
+ *   body    — on a mouse the whole body leans and drifts toward the cursor,
+ *             not just the eyes
+ *   feel    — bus moods beyond celebrate: sad (droop), feed (XP gems fly into
+ *             its mouth and it chomps), streak (embers), levelup (ring + flip)
  *   talk    — short reactive lines in a bubble (see components/mascot/chatter)
  *   bus     — pages can make it react: botReact() in components/mascot/bus
  *
@@ -33,17 +47,29 @@
  */
 
 import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { AnimatePresence, motion, useDragControls, type PanInfo } from "framer-motion";
+import { AnimatePresence, animate, motion, useDragControls, useMotionValue, type PanInfo } from "framer-motion";
 import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
 import { cn } from "@/lib/utils";
 import { BOT_REACT_EVENT, type BotReaction } from "@/components/mascot/bus";
 import { LINES, isPrimary, isSpeaker, maybeGreet, pick, register, speakAs, type Bot } from "@/components/mascot/chatter";
-import { burst, hearts } from "@/components/mascot/effects";
+import { burst, embers, gems, hearts, ring, sparks } from "@/components/mascot/effects";
 import { attach, detach, store, type InputKind } from "@/components/mascot/store";
 
 /* ── Moods ────────────────────────────────────────────────────── */
 
-type Mood = "idle" | "curious" | "happy" | "sleepy" | "dizzy" | "love" | "excited" | "surprised" | "yawn";
+type Mood =
+  | "idle"
+  | "curious"
+  | "happy"
+  | "sleepy"
+  | "dizzy"
+  | "love"
+  | "excited"
+  | "surprised"
+  | "yawn"
+  | "sad"
+  | "chomp"
+  | "charge";
 
 const MOUTH: Record<Mood, string> = {
   idle: "M136 152 q24 20 48 0",
@@ -55,6 +81,9 @@ const MOUTH: Record<Mood, string> = {
   excited: "M130 146 q30 38 60 0 z",
   surprised: "M151 158 a9 10 0 1 0 18 0 a9 10 0 1 0 -18 0",
   yawn: "M146 156 a14 17 0 1 0 28 0 a14 17 0 1 0 -28 0",
+  sad: "M138 162 q22 -16 44 0",
+  chomp: "M142 152 a18 13 0 1 0 36 0 a18 13 0 1 0 -36 0",
+  charge: "M140 156 q20 -6 40 0",
 };
 
 /** Eye / mouth light colour per mood. */
@@ -68,6 +97,9 @@ const EYE: Record<Mood, string> = {
   excited: "hsl(160 100% 74%)",
   surprised: "hsl(186 100% 86%)",
   yawn: "hsl(194 70% 64%)",
+  sad: "hsl(214 70% 66%)",
+  chomp: "hsl(44 100% 66%)",
+  charge: "hsl(84 100% 66%)",
 };
 
 /** Halo glow colour + strength, and a faint tint on the screen. */
@@ -81,6 +113,9 @@ const GLOW: Record<Mood, [string, number]> = {
   excited: ["hsl(84 100% 62%)", 0.34],
   surprised: ["hsl(186 100% 66%)", 0.32],
   yawn: ["hsl(210 60% 50%)", 0.16],
+  sad: ["hsl(222 60% 50%)", 0.14],
+  chomp: ["hsl(44 100% 60%)", 0.32],
+  charge: ["hsl(84 100% 62%)", 0.42],
 };
 const TINT: Record<Mood, number> = {
   idle: 0,
@@ -92,6 +127,9 @@ const TINT: Record<Mood, number> = {
   excited: 0.1,
   surprised: 0.06,
   yawn: 0,
+  sad: 0.04,
+  chomp: 0.1,
+  charge: 0.14,
 };
 
 const OPEN_EYES: Partial<Record<Mood, string>> = {
@@ -101,6 +139,9 @@ const OPEN_EYES: Partial<Record<Mood, string>> = {
   excited: "scale(1.3)",
   surprised: "scale(1.22)",
   yawn: "scaleY(0.4)",
+  sad: "scale(0.94, 0.72)",
+  chomp: "scale(1.16)",
+  charge: "scale(1.08, 0.6)",
 };
 
 /* Spring: playful but settles fast. Per second. */
@@ -110,6 +151,16 @@ const SLEEP_AFTER = 10_000;
 const YAWN_AT = 8_600;
 const SAY_MS = 2_500;
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+/* Throw physics (roam bots). px, seconds. */
+const GRAVITY = 2400;
+const RESTITUTION = 0.62;
+const THROW_MIN = 520; // slower than this is a let-go, not a throw
+const THROW_MAX = 3400;
+const FLIGHT_MAX = 2800; // ms in the air before it heads home regardless
+/* Charged jump: hold this long before it starts winding up, then this long to full. */
+const CHARGE_AFTER = 300;
+const CHARGE_FULL = 900;
 
 type Ctl = {
   force: (m: Mood, ms: number) => void;
@@ -121,6 +172,13 @@ type Ctl = {
   wake: () => void;
   isDizzy: () => boolean;
   kick: () => void;
+  sad: (ms?: number) => void;
+  feed: (ms?: number) => void;
+  streak: (ms?: number) => void;
+  levelUp: (ms?: number) => void;
+  jump: (power: number) => void;
+  poke: () => void;
+  impact: (axis: "x" | "y", dir: number) => void;
 };
 
 type Line = { id: number; text: string; side: "left" | "right" };
@@ -130,6 +188,7 @@ export function SignalBotLive({
   label = "SignalBot, the SkillStreak mascot",
   onSay,
   quiet = false,
+  roam = false,
 }: {
   className?: string;
   label?: string;
@@ -137,6 +196,13 @@ export function SignalBotLive({
   onSay?: (line: string | null) => void;
   /** This bot never talks (it still reacts). */
   quiet?: boolean;
+  /**
+   * Free to leave its spot: drag carries it anywhere and a fast release throws
+   * it around the screen before it springs home. Off, a drag only stretches it.
+   * Use where nothing later in the page can paint over it (a fixed dock, or a
+   * header that sits on its own layer).
+   */
+  roam?: boolean;
 }) {
   const reduce = useReducedMotionSafe();
   const uid = useId().replace(/:/g, "");
@@ -158,8 +224,25 @@ export function SignalBotLive({
 
   const ctl = useRef<Ctl | null>(null);
   const botRef = useRef<Bot | null>(null);
-  const drag = useRef({ active: false, moved: false, holding: false, holdT: 0, sx: 0, sy: 0 });
+  const drag = useRef({
+    active: false,
+    moved: false,
+    holding: false,
+    holdT: 0,
+    sx: 0,
+    sy: 0,
+    chargeT: 0,
+    chargeAt: 0,
+    charge: null as Animation | null,
+    /** Recent pointer samples [time, x, y] while dragging, for the throw. */
+    trail: [] as Array<[number, number, number]>,
+  });
   const dragControls = useDragControls();
+  // Where the bot is, relative to its post. Drag writes these; so does a throw.
+  const mx = useMotionValue(0);
+  const my = useMotionValue(0);
+  const mrot = useMotionValue(0);
+  const flight = useRef({ raf: 0, stops: [] as Array<{ stop: () => void }> });
   const onSayRef = useRef(onSay);
   onSayRef.current = onSay;
 
@@ -214,12 +297,20 @@ export function SignalBotLive({
 
     const clicks: number[] = [];
     let lastClickLine = "";
-    const onClick = () => {
-      if (drag.current.moved) return; // that was a drag, not a click
+    const onClick = (e: MouseEvent) => {
+      if (drag.current.moved) return; // that was a drag or a charged jump, not a click
       const now = performance.now();
       clicks.push(now);
       while (clicks.length && now - clicks[0] > 1600) clicks.shift();
       const c = ctl.current;
+      // The antenna is its own target: a click on the top fifth twangs it.
+      if (c && e.clientY < el.getBoundingClientRect().top + el.offsetHeight * 0.2) {
+        c.wake();
+        c.poke();
+        lastClickLine = pick(LINES.antenna, lastClickLine);
+        talk(lastClickLine);
+        return;
+      }
       c?.boing();
       c?.wake();
       if (clicks.length >= 5) {
@@ -257,6 +348,18 @@ export function SignalBotLive({
       } else if (r.mood === "dizzy") {
         if (c) c.dizzy(ms);
         else hold("dizzy", ms);
+      } else if (r.mood === "sad") {
+        if (c) c.sad(ms);
+        else hold("sad", ms);
+      } else if (r.mood === "feed") {
+        if (c) c.feed(ms);
+        else hold("happy", ms);
+      } else if (r.mood === "streak") {
+        if (c) c.streak(ms);
+        else hold("happy", ms);
+      } else if (r.mood === "levelup") {
+        if (c) c.levelUp(ms);
+        else hold("happy", ms);
       } else if (r.mood) hold(r.mood, ms);
       if (r.say && !quiet && isSpeaker(bot)) speakAs(bot, r.say);
     };
@@ -302,6 +405,7 @@ export function SignalBotLive({
     // spring state
     const cur = { x: 0, y: 0 };
     const vel = { x: 0, y: 0 };
+    let lastPose = "";
 
     const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
     const frame = (now: number) => {
@@ -336,7 +440,7 @@ export function SignalBotLive({
           // Measured only when the bot is actually aiming at something. A
           // layout read on every frame of a scroll (the branch above) forced
           // a full page layout per frame and made phones stutter.
-          const r = el.getBoundingClientRect();
+          const r = rect();
           const cx = r.left + r.width / 2;
           const cy = r.top + r.height * 0.42;
           const px = look ? look.left + Math.min(look.width / 2, 140) : store.x;
@@ -371,11 +475,23 @@ export function SignalBotLive({
       cur.y += vel.y * dt;
 
       const hop = now < hopUntil ? Math.sin(((hopUntil - now) / 420) * Math.PI) * -10 : 0;
-      el.style.transform = `perspective(600px) rotateY(${(cur.x * 16).toFixed(2)}deg) rotateX(${(-cur.y * 12).toFixed(2)}deg) translateY(${hop.toFixed(1)}px)`;
-      shell.current?.setAttribute("transform", `translate(${(cur.x * 5).toFixed(2)} ${(cur.y * 4).toFixed(2)}) rotate(${(cur.x * 6).toFixed(2)} 160 132)`);
-      face.current?.setAttribute("transform", `translate(${(cur.x * 11).toFixed(2)} ${(cur.y * 8).toFixed(2)})`);
-      eyes.current?.setAttribute("transform", `translate(${(cur.x * 9).toFixed(2)} ${(cur.y * 7).toFixed(2)})`);
-      rings.current?.setAttribute("transform", `translate(${(-cur.x * 6).toFixed(2)} 0)`);
+      // A mouse pulls the whole body a little: it drifts and leans toward the
+      // cursor (in % of the bot, so a small dock moves less).
+      const bx = coarse ? 0 : cur.x * 7;
+      const by = coarse ? 0 : cur.y * 4;
+      const lean = coarse ? 0 : cur.x * 5;
+      // A held mood keeps this loop alive with nothing moving (a narrated
+      // line while a phone scrolls, say). Write only when the pose changed.
+      const pose = `${cur.x.toFixed(3)}|${cur.y.toFixed(3)}|${hop.toFixed(1)}`;
+      const still = pose === lastPose;
+      lastPose = pose;
+      if (!still) el.style.transform = `perspective(600px) translate3d(${bx.toFixed(2)}%, ${by.toFixed(2)}%, 0) rotateZ(${lean.toFixed(2)}deg) rotateY(${(cur.x * 16).toFixed(2)}deg) rotateX(${(-cur.y * 12).toFixed(2)}deg) translateY(${hop.toFixed(1)}px)`;
+      if (!still) {
+        shell.current?.setAttribute("transform", `translate(${(cur.x * 5).toFixed(2)} ${(cur.y * 4).toFixed(2)}) rotate(${(cur.x * 6).toFixed(2)} 160 132)`);
+        face.current?.setAttribute("transform", `translate(${(cur.x * 11).toFixed(2)} ${(cur.y * 8).toFixed(2)})`);
+        eyes.current?.setAttribute("transform", `translate(${(cur.x * 9).toFixed(2)} ${(cur.y * 7).toFixed(2)})`);
+        rings.current?.setAttribute("transform", `translate(${(-cur.x * 6).toFixed(2)} 0)`);
+      }
 
       const moving =
         Math.abs(tx - cur.x) + Math.abs(ty - cur.y) + Math.abs(vel.x) + Math.abs(vel.y) > 0.002 ||
@@ -396,6 +512,7 @@ export function SignalBotLive({
       }
     };
 
+    const timers: number[] = [];
     const anim = (keyframes: Keyframe[], opts: KeyframeAnimationOptions) => squash.current?.animate(keyframes, opts);
     const spinAntenna = () =>
       antenna.current?.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(720deg)" }], { duration: 1400, easing: EASE });
@@ -423,9 +540,71 @@ export function SignalBotLive({
       hearts(el);
     };
 
+    // The bot's box, for pointer tests. Read at most every 300ms and never in
+    // the frame loop's scroll branch; a scroll or resize drops it.
+    let box: DOMRect | null = null;
+    let boxAt = 0;
+    const rect = () => {
+      const now = performance.now();
+      if (!box || now - boxAt > 300) {
+        box = el.getBoundingClientRect();
+        boxAt = now;
+      }
+      return box;
+    };
+    const dropBox = () => {
+      box = null;
+    };
+    window.addEventListener("resize", dropBox, { passive: true });
+
+    // Tickling: the cursor scrubs side to side across the bot.
+    const tick = { x: 0, dir: 0, flips: [] as number[], cool: 0 };
+    const tickleCheck = () => {
+      const now = performance.now();
+      if (now < tick.cool || drag.current.active || !visible || coarse) return;
+      const r = rect();
+      if (store.x < r.left || store.x > r.right || store.y < r.top || store.y > r.bottom) {
+        tick.flips.length = 0;
+        tick.dir = 0;
+        tick.x = store.x;
+        return;
+      }
+      const dx = store.x - tick.x;
+      if (Math.abs(dx) < 6) return;
+      const dir = Math.sign(dx);
+      tick.x = store.x;
+      if (dir !== tick.dir) {
+        tick.dir = dir;
+        tick.flips.push(now);
+        while (tick.flips.length && now - tick.flips[0] > 1100) tick.flips.shift();
+        if (tick.flips.length >= 5) {
+          tick.flips.length = 0;
+          tick.cool = now + 5000;
+          pet.cool = Math.max(pet.cool, now + 2500);
+          clearTimeout(pet.t);
+          force("happy", 1500);
+          anim(
+            [
+              { transform: "rotate(0deg)" },
+              { transform: "rotate(-7deg) translateY(-3px)" },
+              { transform: "rotate(7deg)" },
+              { transform: "rotate(-6deg) translateY(-2px)" },
+              { transform: "rotate(5deg)" },
+              { transform: "rotate(-3deg)" },
+              { transform: "rotate(0deg)" },
+            ],
+            { duration: 760, easing: "ease-in-out" },
+          );
+          burst(el);
+          const bot = botRef.current;
+          if (bot) speakAs(bot, pick(LINES.tickle));
+        }
+      }
+    };
+
     // Petting: the cursor rests on the top half of the head for ~1s.
     const inHead = () => {
-      const r = el.getBoundingClientRect();
+      const r = rect();
       return (
         store.x > r.left + r.width * 0.18 &&
         store.x < r.right - r.width * 0.18 &&
@@ -461,7 +640,11 @@ export function SignalBotLive({
         yawned = false;
         wake();
       }
-      if (kind === "move") petCheck();
+      if (kind === "scroll") dropBox();
+      if (kind === "move") {
+        petCheck();
+        tickleCheck();
+      }
       if (kind === "key" && visible && store.typing.count - lastNod >= 3) {
         lastNod = store.typing.count;
         anim(
@@ -580,6 +763,130 @@ export function SignalBotLive({
         setTimeout(() => burst(el, true), 240);
         spinAntenna();
       },
+      sad: (ms = 2200) => {
+        force("sad", ms);
+        asleep = false;
+        const d = Math.min(ms, 2200);
+        anim(
+          [
+            { transform: "translateY(0) scale(1, 1) rotate(0deg)" },
+            { transform: "translateY(5px) scale(1.04, 0.93) rotate(-4deg)", offset: 0.3 },
+            { transform: "translateY(5px) scale(1.04, 0.93) rotate(-4deg)", offset: 0.75 },
+            { transform: "translateY(0) scale(1, 1) rotate(0deg)" },
+          ],
+          { duration: d, easing: "ease-in-out" },
+        );
+        antenna.current?.animate(
+          [
+            { transform: "rotate(0deg)" },
+            { transform: "rotate(38deg)", offset: 0.25 },
+            { transform: "rotate(38deg)", offset: 0.8 },
+            { transform: "rotate(0deg)" },
+          ],
+          { duration: d, easing: "ease-in-out" },
+        );
+      },
+      feed: (ms = 2200) => {
+        asleep = false;
+        gems(el);
+        // Chomp, chomp, chomp as the gems arrive, then a satisfied grin.
+        const bites = 4;
+        for (let i = 0; i < bites; i++) {
+          timers.push(
+            window.setTimeout(() => {
+              force("chomp", 130);
+              anim([{ transform: "scale(1, 1)" }, { transform: "scale(1.07, 0.93)" }, { transform: "scale(1, 1)" }], {
+                duration: 190,
+                easing: "ease-out",
+              });
+            }, 520 + i * 190),
+          );
+        }
+        force("excited", 520);
+        timers.push(
+          window.setTimeout(() => {
+            force("happy", Math.max(700, ms - 1300));
+            burst(el);
+          }, 520 + bites * 190),
+        );
+      },
+      streak: (ms = 2200) => {
+        force("happy", ms);
+        asleep = false;
+        embers(el);
+        hopUntil = performance.now() + 420;
+        spinAntenna();
+      },
+      levelUp: (ms = 2600) => {
+        force("happy", ms);
+        asleep = false;
+        anim(
+          [
+            { transform: "translateY(0) scale(1.14, 0.84) rotate(0deg)" },
+            { transform: "translateY(-46px) scale(0.92, 1.12) rotate(180deg)", offset: 0.45 },
+            { transform: "translateY(0) scale(1.1, 0.9) rotate(360deg)", offset: 0.8 },
+            { transform: "translateY(0) scale(1, 1) rotate(360deg)" },
+          ],
+          { duration: 1000, easing: "ease-out" },
+        );
+        ring(el);
+        timers.push(window.setTimeout(() => ring(el, "hsl(var(--grape))"), 180));
+        burst(el, true);
+        spinAntenna();
+      },
+      jump: (power) => {
+        const h = 26 + power * 112;
+        const full = power > 0.85;
+        const turn = full ? 360 : 0;
+        force(full ? "excited" : "happy", 900 + power * 500);
+        anim(
+          [
+            { transform: "translateY(0) scale(1.18, 0.72) rotate(0deg)" },
+            { transform: `translateY(-${h.toFixed(0)}px) scale(0.88, 1.16) rotate(${turn / 2}deg)`, offset: 0.42 },
+            { transform: `translateY(0) scale(1.14, 0.84) rotate(${turn}deg)`, offset: 0.8 },
+            { transform: `translateY(0) scale(0.97, 1.03) rotate(${turn}deg)`, offset: 0.9 },
+            { transform: `translateY(0) scale(1, 1) rotate(${turn}deg)` },
+          ],
+          { duration: 520 + power * 520, easing: "cubic-bezier(0.3, 0.7, 0.4, 1)" },
+        );
+        ring(el);
+        if (power > 0.4) burst(el, full);
+        if (full) spinAntenna();
+      },
+      poke: () => {
+        force("surprised", 520);
+        antenna.current?.animate(
+          [
+            { transform: "rotate(0deg)" },
+            { transform: "rotate(-26deg)" },
+            { transform: "rotate(20deg)" },
+            { transform: "rotate(-13deg)" },
+            { transform: "rotate(8deg)" },
+            { transform: "rotate(-3deg)" },
+            { transform: "rotate(0deg)" },
+          ],
+          { duration: 820, easing: "ease-out" },
+        );
+        sparks(el, 50, 10);
+      },
+      impact: (axis, dir) => {
+        // Squash against the wall or floor it just hit.
+        const sq = squash.current;
+        if (sq) {
+          sq.style.transformOrigin =
+            axis === "x" ? (dir < 0 ? "0% 50%" : "100% 50%") : dir < 0 ? "50% 0%" : "50% 100%";
+        }
+        anim(
+          [
+            { transform: "scale(1, 1)" },
+            { transform: axis === "x" ? "scale(0.74, 1.2)" : "scale(1.24, 0.72)", offset: 0.3 },
+            { transform: "scale(1, 1)" },
+          ],
+          { duration: 260, easing: "ease-out" },
+        );
+        sparks(el, axis === "x" ? (dir < 0 ? 6 : 94) : 50, axis === "y" ? (dir < 0 ? 8 : 92) : 50, 5);
+        force("surprised", 320);
+      },
     };
 
     return () => {
@@ -590,6 +897,10 @@ export function SignalBotLive({
       clearTimeout(blinkT);
       clearTimeout(pet.t);
       clearTimeout(press.holdT);
+      clearTimeout(press.chargeT);
+      press.charge?.cancel();
+      timers.forEach((t) => clearTimeout(t));
+      window.removeEventListener("resize", dropBox);
       clearInterval(idleT);
       host.removeEventListener("touchmove", onTouchMove);
       host.removeEventListener("contextmenu", onCtx);
@@ -598,10 +909,161 @@ export function SignalBotLive({
   }, [reduce]);
 
   /* ── Drag handlers ───────────────────────────────────────────── */
+  /** Stop a throw in mid-air (a catch, or the bot unmounting). */
+  const stopFlight = () => {
+    const f = flight.current;
+    cancelAnimationFrame(f.raf);
+    f.raf = 0;
+    f.stops.forEach((a) => a.stop());
+    f.stops = [];
+  };
+  useEffect(() => stopFlight, []);
+
+  /** Spring back to its post. */
+  const goHome = (bounces: number) => {
+    const f = flight.current;
+    const spring = { type: "spring", stiffness: 210, damping: 19, mass: 0.9 } as const;
+    // Unwind the tumble by the shortest way round.
+    mrot.set(((mrot.get() % 360) + 540) % 360 - 180);
+    f.stops = [animate(mx, 0, spring), animate(my, 0, spring), animate(mrot, 0, spring)];
+    window.setTimeout(() => {
+      if (drag.current.active || flight.current.raf) return;
+      if (dragLayer.current) dragLayer.current.style.zIndex = "";
+      if (squash.current) squash.current.style.transformOrigin = "";
+      const bot = botRef.current;
+      if (bounces >= 4) {
+        ctl.current?.dizzy(1600);
+        if (bot) speakAs(bot, LINES.landedDizzy);
+      } else if (bounces > 0) {
+        ctl.current?.force("happy", 1100);
+        if (bot) speakAs(bot, pick(LINES.landed));
+      } else if (bot) speakAs(bot, LINES.release);
+    }, 620);
+  };
+
+  /** A throw: gravity, bounces off the four screen edges, then home. */
+  const fly = (vx0: number, vy0: number) => {
+    const layer = dragLayer.current;
+    if (!layer) return goHome(0);
+    const speed = Math.hypot(vx0, vy0);
+    if (speed < THROW_MIN) return goHome(0);
+    const k = Math.min(1, THROW_MAX / speed);
+    let vx = vx0 * k;
+    let vy = vy0 * k;
+    // One read, at the moment of release: how far it may travel each way.
+    const r = layer.getBoundingClientRect();
+    let x = mx.get();
+    let y = my.get();
+    const minX = x - r.left + 6;
+    const maxX = x + (window.innerWidth - r.right) - 6;
+    const minY = y - r.top + 6;
+    const maxY = y + (window.innerHeight - r.bottom) - 6;
+    let bounces = 0;
+    let rot = mrot.get();
+    let last = performance.now();
+    const t0 = last;
+    let lastLine = -Infinity;
+    const hit = (axis: "x" | "y", dir: number, v: number) => {
+      if (Math.abs(v) < 240) return;
+      bounces++;
+      ctl.current?.impact(axis, dir);
+      const now = performance.now();
+      const bot = botRef.current;
+      if (bot && now - lastLine > 900) {
+        lastLine = now;
+        speakAs(bot, pick(LINES.bounce));
+      }
+    };
+    if (botRef.current) speakAs(botRef.current, pick(LINES.throw));
+    const step = (now: number) => {
+      const dt = Math.min(1 / 30, (now - last) / 1000);
+      last = now;
+      vy += GRAVITY * dt;
+      vx *= Math.exp(-0.35 * dt);
+      x += vx * dt;
+      y += vy * dt;
+      rot += vx * dt * 0.32;
+      if (x < minX) {
+        x = minX;
+        hit("x", -1, vx);
+        vx = -vx * RESTITUTION;
+      } else if (x > maxX) {
+        x = maxX;
+        hit("x", 1, vx);
+        vx = -vx * RESTITUTION;
+      }
+      if (y < minY) {
+        y = minY;
+        hit("y", -1, vy);
+        vy = -vy * RESTITUTION;
+      } else if (y > maxY) {
+        y = maxY;
+        hit("y", 1, vy);
+        vy = -vy * RESTITUTION;
+        vx *= 0.82;
+      }
+      mx.set(x);
+      my.set(y);
+      mrot.set(rot);
+      const resting = y >= maxY - 1 && Math.abs(vy) < 260 && Math.abs(vx) < 140;
+      if (resting || now - t0 > FLIGHT_MAX || document.hidden) {
+        flight.current.raf = 0;
+        goHome(bounces);
+        return;
+      }
+      flight.current.raf = requestAnimationFrame(step);
+    };
+    flight.current.raf = requestAnimationFrame(step);
+  };
+
+  /** Wind-up for a charged jump: begins a moment into a still press. */
+  const cancelCharge = () => {
+    const d = drag.current;
+    clearTimeout(d.chargeT);
+    d.chargeT = 0;
+    d.chargeAt = 0;
+    d.charge?.cancel();
+    d.charge = null;
+  };
+  const armCharge = () => {
+    const d = drag.current;
+    clearTimeout(d.chargeT);
+    d.chargeT = window.setTimeout(() => {
+      d.chargeT = 0;
+      if (d.active || !ctl.current) return;
+      d.chargeAt = performance.now();
+      d.moved = true; // the click that follows the release is not a boop
+      ctl.current.wake();
+      ctl.current.force("charge", CHARGE_FULL + 4000);
+      d.charge =
+        squash.current?.animate(
+          [
+            { transform: "scale(1, 1) translateX(0)" },
+            { transform: "scale(1.2, 0.7) translateX(0)", offset: 0.82 },
+            { transform: "scale(1.2, 0.7) translateX(-1.5%)", offset: 0.88 },
+            { transform: "scale(1.2, 0.7) translateX(1.5%)", offset: 0.94 },
+            { transform: "scale(1.2, 0.7) translateX(0)" },
+          ],
+          { duration: CHARGE_FULL * 1.2, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)", fill: "forwards" },
+        ) ?? null;
+      if (botRef.current) speakAs(botRef.current, LINES.charge);
+    }, CHARGE_AFTER);
+  };
+  const releaseCharge = () => {
+    const d = drag.current;
+    if (!d.chargeAt) return cancelCharge();
+    const power = Math.max(0.12, Math.min(1, (performance.now() - d.chargeAt) / CHARGE_FULL));
+    cancelCharge();
+    ctl.current?.jump(power);
+    if (botRef.current) speakAs(botRef.current, power > 0.85 ? LINES.jumpMax : pick(LINES.jump));
+  };
+
   const onPointerDown = (e: ReactPointerEvent) => {
     if (reduce) return;
     const d = drag.current;
     d.moved = false;
+    stopFlight(); // caught in mid-air
+    armCharge();
     if (e.pointerType === "touch") {
       d.sx = e.clientX;
       d.sy = e.clientY;
@@ -624,6 +1086,7 @@ export function SignalBotLive({
     if (d.holdT && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 10) {
       clearTimeout(d.holdT); // it's a scroll, not a hold
       d.holdT = 0;
+      cancelCharge();
     }
   };
   const endPress = () => {
@@ -631,11 +1094,56 @@ export function SignalBotLive({
     clearTimeout(d.holdT);
     d.holdT = 0;
     d.holding = false;
+    releaseCharge();
+    // A press that never became a drag: make sure it is resting at its post.
+    if (roam && !d.active && !flight.current.raf && (mx.get() || my.get())) goHome(0);
   };
+  const cancelPress = () => {
+    const d = drag.current;
+    clearTimeout(d.holdT);
+    d.holdT = 0;
+    d.holding = false;
+    const was = d.chargeAt;
+    cancelCharge();
+    if (was) ctl.current?.force("idle", 0);
+  };
+  // The throw's speed comes from the raw pointer, not framer's pan velocity:
+  // that one is sampled once per frame, so a quick flick on a busy frame can
+  // read as zero and the bot would just drop.
+  const track = useRef((e: PointerEvent) => {
+    const t = drag.current.trail;
+    t.push([e.timeStamp, e.clientX, e.clientY]);
+    if (t.length > 8) t.shift();
+  }).current;
+  const untrack = () => {
+    window.removeEventListener("pointermove", track);
+    window.removeEventListener("pointerup", track);
+  };
+  useEffect(() => untrack, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const releaseVelocity = (fallback: { x: number; y: number }) => {
+    const t = drag.current.trail;
+    if (t.length < 2) return fallback;
+    const last = t[t.length - 1];
+    // The oldest sample within the last 120ms of the gesture.
+    let first = t[t.length - 2];
+    for (let i = t.length - 2; i >= 0 && last[0] - t[i][0] <= 120; i--) first = t[i];
+    const dt = (last[0] - first[0]) / 1000;
+    if (dt < 0.004) return fallback;
+    const v = { x: (last[1] - first[1]) / dt, y: (last[2] - first[2]) / dt };
+    return Math.hypot(v.x, v.y) > Math.hypot(fallback.x, fallback.y) ? v : fallback;
+  };
+
   const onDragStart = () => {
     const d = drag.current;
     d.active = true;
     d.moved = true;
+    if (roam) {
+      d.trail.length = 0;
+      window.addEventListener("pointermove", track, { passive: true });
+      window.addEventListener("pointerup", track, { passive: true });
+    }
+    if (d.chargeAt) ctl.current?.force("idle", 0);
+    cancelCharge();
     if (dragLayer.current) dragLayer.current.style.zIndex = "40";
     if (squash.current) squash.current.style.transformOrigin = "50% 55%";
     ctl.current?.wake();
@@ -650,10 +1158,19 @@ export function SignalBotLive({
     const a = (Math.atan2(y, x) * 180) / Math.PI;
     sq.style.transform = `rotate(${a.toFixed(1)}deg) scale(${(1 + s).toFixed(3)}, ${(1 - s * 0.6).toFixed(3)}) rotate(${(-a).toFixed(1)}deg)`;
   };
-  const onDragEnd = () => {
+  const onDragEnd = (_: unknown, info: PanInfo) => {
     const d = drag.current;
     d.active = false;
     d.holding = false;
+    if (roam) {
+      const sq = squash.current;
+      if (sq) sq.style.transform = "";
+      ctl.current?.force("excited", 500);
+      untrack();
+      const v = releaseVelocity(info.velocity);
+      fly(v.x, v.y);
+      return;
+    }
     const sq = squash.current;
     if (sq) {
       sq.style.transform = "";
@@ -694,18 +1211,19 @@ export function SignalBotLive({
       <motion.div
         ref={dragLayer}
         className={cn("relative h-full w-full [-webkit-touch-callout:none]", !reduce && "cursor-grab active:cursor-grabbing")}
+        style={{ x: mx, y: my, rotate: mrot }}
         drag={!reduce}
         dragControls={dragControls}
         dragListener={false}
-        dragSnapToOrigin
+        dragSnapToOrigin={!roam}
         dragMomentum={false}
-        dragConstraints={{ top: 0, left: 0, right: 0, bottom: 0 }}
+        dragConstraints={roam ? undefined : { top: 0, left: 0, right: 0, bottom: 0 }}
         dragElastic={0.6}
         dragTransition={{ bounceStiffness: 340, bounceDamping: 11 }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endPress}
-        onPointerCancel={endPress}
+        onPointerCancel={cancelPress}
         onDragStart={onDragStart}
         onDrag={onDrag}
         onDragEnd={onDragEnd}

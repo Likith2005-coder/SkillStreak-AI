@@ -27,6 +27,16 @@ export const LINES = {
   release: "Phew.",
   pet: "Aww ♥",
   spin: "Ta-da!",
+  throw: ["Wheee!", "Launch!", "Up we go!"],
+  bounce: ["Boing.", "Oof.", "Off the wall!"],
+  landed: ["Stuck the landing.", "Back at my post.", "Again. Do it again."],
+  landedDizzy: "Too many walls...",
+  charge: "Charging...",
+  jump: ["Hup!", "Liftoff!"],
+  jumpMax: "Full power!",
+  antenna: ["Signal boosted.", "Five bars.", "Careful, that's my antenna."],
+  tickle: ["Hahaha, stop!", "That tickles!", "Hee hee hee"],
+  sad: "So close. Go again.",
 };
 
 export function pick<T>(arr: readonly T[], avoid?: T): T {

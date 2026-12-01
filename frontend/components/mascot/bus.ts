@@ -8,7 +8,12 @@
  *   botReact({ say: "New badge!" });            // just talk
  *
  *   mood        "happy" | "curious" | "dizzy" | "love" | "celebrate"
+ *               | "sad" | "feed" | "streak" | "levelup"
  *               celebrate = a jump, a big sparkle burst and a happy face.
+ *               sad       = a droop and a small sigh (a quiz not passed).
+ *               feed      = XP gems fly into its mouth and it chomps them.
+ *               streak    = embers rise off it and it hops (a streak day).
+ *               levelup   = celebrate plus a shockwave ring and a flip.
  *   say         a short line (keep it under ~30 chars) shown in the bot's
  *               speech bubble for ~2.5s. Bus lines skip the chatter rate limit.
  *   durationMs  how long the mood is held (default 2200ms).
@@ -27,7 +32,7 @@
 
 export const BOT_REACT_EVENT = "signalbot:react";
 
-export type BotMood = "happy" | "curious" | "dizzy" | "love" | "celebrate";
+export type BotMood = "happy" | "curious" | "dizzy" | "love" | "celebrate" | "sad" | "feed" | "streak" | "levelup";
 
 export type BotReaction = {
   mood?: BotMood;
