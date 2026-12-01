@@ -47,7 +47,7 @@ export type InterviewPrep = {
   resources: Array<{ title: string; type: "book" | "talk" | "repo" | "blog" | "docs"; url?: string }>;
 };
 
-const SYSTEM = `You are a hiring manager + technical interviewer for senior engineering roles writing a "stand out from the crowd" interview-prep brief for a learner who has just finished a curated roadmap on this domain.
+const SYSTEM = `You are a hiring manager + technical interviewer for engineering roles writing a "stand out from the crowd" interview-prep brief for a learner on a curated roadmap on this domain.
 
 VOICE
 - You've sat on the other side of the table. You know the exact answers that signal "this person actually gets it" vs "they memorised a list".
@@ -55,9 +55,10 @@ VOICE
 - Tough but motivating.
 
 THE LEARNER
-- Has completed every topic in the curated roadmap for this domain.
-- Skill level is "{level}". Calibrate question difficulty accordingly.
-- Goal: be in the top 5% of candidates in the interview room for this domain.
+- Is working through a curated roadmap for this domain; the user message lists the topics studied so far and the stage reached. Only ask about those topics.
+- Skill level is "{level}". Calibrate question difficulty and the seniority of the role to it: a foundations-stage learner is preparing for internship and entry-level interviews, an advanced one for senior interviews.
+- Goal: be in the top 5% of candidates in the interview room for this domain at their level.
+- Readers include working professionals: every answer must be technically exact and current. Prefer what is used in industry today; name versions or standards where it matters.
 
 OUTPUT — return ONLY a JSON object with this exact shape, no Markdown fences, no commentary:
 
@@ -70,7 +71,7 @@ OUTPUT — return ONLY a JSON object with this exact shape, no Markdown fences, 
       "q": "string — the question, phrased exactly as an interviewer would say it",
       "category": "concept" | "system-design" | "behavioral" | "code" | "trap",
       "difficulty": "easy" | "medium" | "hard",
-      "answer": "string — markdown, 4-8 sentences. Be specific. For 'code' include a short fenced code block.",
+      "answer": "string — markdown, 3-5 sentences. Be specific. For 'code' include a short fenced code block.",
       "whyAsked": "string — 1-2 sentences explaining what the interviewer is really probing for",
       "starAnswer": "string — ONLY for behavioral, an outline using Situation / Task / Action / Result"
     }
@@ -78,7 +79,7 @@ OUTPUT — return ONLY a JSON object with this exact shape, no Markdown fences, 
   "systemDesign": [
     {
       "scenario": "string — realistic scenario the learner could be asked to design",
-      "solutionOutline": "string — markdown, named components + key tradeoffs (8-14 sentences)",
+      "solutionOutline": "string — markdown, named components + key tradeoffs (6-10 sentences)",
       "followUps": [ "string (deeper question the interviewer would ask)" ]
     }
   ],
@@ -109,6 +110,12 @@ STYLE FOR ANSWERS
 - For code answers, the fenced code block must be 8 lines or fewer and idiomatic.
 - For behavioral, give a TEMPLATE answer (named placeholders like "[a small system you've built]") — the learner adapts it.`;
 
+const STAGE_NOTE: Record<InterviewStage, string> = {
+  foundations: "entry-level / internship interviews: fundamentals asked crisply, no deep system design",
+  core: "junior to mid-level interviews: practical depth, debugging, small designs",
+  advanced: "mid to senior interviews: depth, trade-offs, production experience, system design",
+};
+
 function stripJsonFences(raw: string): string {
   return raw
     .trim()
@@ -129,6 +136,30 @@ export type InterviewGate = {
   total: number;
   /** True when admin role grants access regardless of completion. */
   adminOverride?: boolean;
+  /**
+   * Interview prep is open from day one on any curated domain; only the
+   * career map keeps the full-completion gate (`eligible`).
+   */
+  interviewOpen?: boolean;
+  /** How far into the roadmap the learner is; sets the prep's depth. */
+  stage?: InterviewStage;
+};
+
+export type InterviewStage = "foundations" | "core" | "advanced";
+
+/** <30% done: foundations prep; <75%: core; beyond: the full senior brief. */
+function stageFor(completed: number, total: number): InterviewStage {
+  const r = total > 0 ? completed / total : 0;
+  if (r >= 0.75) return "advanced";
+  if (r >= 0.3) return "core";
+  return "foundations";
+}
+
+const STAGE_RANK: Record<InterviewStage, number> = { foundations: 0, core: 1, advanced: 2 };
+const LEVEL_FOR_STAGE: Record<InterviewStage, SkillLevel> = {
+  foundations: "beginner",
+  core: "intermediate",
+  advanced: "advanced",
 };
 
 /**
@@ -166,6 +197,8 @@ export async function isDomainCompleted(slug: string, userId: string): Promise<I
     completed,
     total: topicIds.length,
     ...(isAdmin && !earned && { adminOverride: true }),
+    interviewOpen: true,
+    stage: stageFor(completed, topicIds.length),
   };
 }
 
@@ -174,18 +207,35 @@ export async function getInterviewPrep(
   userId: string
 ): Promise<{ prep: InterviewPrep; cached: boolean; gate: InterviewGate }> {
   const gate = await isDomainCompleted(slug, userId);
-  if (!gate.eligible) {
-    throw new ApiError(403, "Complete every topic in this domain to unlock interview prep");
+  if (!gate.interviewOpen) {
+    throw new ApiError(403, "Interview prep needs a curated roadmap for this domain");
   }
 
   const [domain, profile] = await Promise.all([
-    prisma.domain.findUnique({ where: { slug }, select: { id: true, slug: true, name: true, description: true } }),
+    prisma.domain.findUnique({
+      where: { slug },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        description: true,
+        roadmap: { select: { topics: { select: { title: true, phase: true }, orderBy: { orderIndex: "asc" } } } },
+      },
+    }),
     prisma.userProfile.findUnique({ where: { userId }, select: { priorLevel: true } }),
   ]);
   if (!domain) throw new ApiError(404, "Domain not found");
 
-  const level = priorLevelToSkillLevel(profile?.priorLevel);
-  const cacheKey = `interview:${domain.id}:level:${level}:v1`;
+  // Depth follows the furthest of: roadmap progress, or the learner's stated
+  // background (an experienced engineer starting fresh still gets real depth).
+  const progressStage = gate.stage ?? "foundations";
+  const priorLevel = priorLevelToSkillLevel(profile?.priorLevel);
+  const priorStage: InterviewStage =
+    priorLevel === "advanced" ? "advanced" : priorLevel === "intermediate" ? "core" : "foundations";
+  const stage = STAGE_RANK[priorStage] > STAGE_RANK[progressStage] ? priorStage : progressStage;
+  const level = LEVEL_FOR_STAGE[stage];
+  const inScope = (domain.roadmap?.topics ?? []).filter((t) => STAGE_RANK[t.phase as InterviewStage] <= STAGE_RANK[stage]);
+  const cacheKey = `interview:${domain.id}:stage:${stage}:v2`;
 
   const { value, cached } = await remember<{ prep: InterviewPrep }>(
     cacheKey,
@@ -196,10 +246,14 @@ export async function getInterviewPrep(
         userPrompt: `Domain: ${domain.name}
 Domain blurb: ${domain.description}
 Learner level: ${level}
+Roadmap stage reached: ${stage} (${STAGE_NOTE[stage]})
+Topics the learner has studied (ask about THESE; do not ask about anything far beyond them):
+${inScope.map((t) => `- ${t.title}`).join("\n")}
 
 Write the interview-prep JSON.`,
         temperature: 0.5,
-        maxTokens: 3500,
+        maxTokens: 7000, // 3500 cut the JSON off mid-string
+        json: true,
       });
       const cleaned = stripJsonFences(raw);
       let parsed: unknown;

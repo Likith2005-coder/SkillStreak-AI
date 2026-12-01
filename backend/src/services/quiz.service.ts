@@ -143,7 +143,8 @@ async function generateRaw(opts: {
       seed: opts.seed,
     }),
     temperature: 0.6,
-    maxTokens: 1200,
+    maxTokens: 2000,
+    json: true,
   });
   return parseQuestions(raw);
 }

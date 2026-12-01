@@ -633,26 +633,24 @@ function InterviewUnlockCTA({
   completed: number;
   total: number;
 }) {
-  const user = useUserStore((s) => s.user);
-  const isAdmin = user?.role === "admin";
-
-  // Server-authoritative eligibility: hits /interview/status which respects
-  // admin override. Falls back to local progress count if the call fails.
+  // Server-authoritative: /interview/status reports whether prep is open for
+  // this domain (it is for every curated roadmap). Assume open on failure.
   const [serverEligible, setServerEligible] = useState<boolean | null>(null);
   useEffect(() => {
     if (!slug) return;
     let cancelled = false;
     fetchInterviewStatus(slug)
-      .then((g) => !cancelled && setServerEligible(g.eligible))
+      .then((g) => !cancelled && setServerEligible(g.interviewOpen ?? g.eligible))
       .catch(() => !cancelled && setServerEligible(null));
     return () => {
       cancelled = true;
     };
   }, [slug]);
 
+  // Open from day one: the prep covers the topics studied so far and gets
+  // harder as the learner moves through the roadmap.
   const completionUnlocked = total > 0 && completed >= total;
-  const unlocked = serverEligible ?? (completionUnlocked || isAdmin);
-  const adminView = isAdmin && !completionUnlocked;
+  const unlocked = serverEligible ?? true;
 
   return (
     <UnlockCard
@@ -661,16 +659,16 @@ function InterviewUnlockCTA({
       href={`/domains/${slug}/interview`}
       tone="grape"
       icon={Briefcase}
-      pillText={adminView ? "Admin override · Interview prep" : "Unlocked · Interview prep"}
+      pillText="Interview prep"
       title={
-        adminView
-          ? "Admin access: full interview prep available."
-          : "You finished the roadmap. Next, the interview."
+        completionUnlocked
+          ? "You finished the roadmap. Next, the interview."
+          : "Get interview-ready while you learn."
       }
-      body="15 senior-level questions, 2 system-design scenarios, behavioral STAR templates, common traps and a 7-day cram plan, all pitched at your level."
+      body="15 real interview questions with model answers, 2 system-design scenarios, behavioral STAR templates, common traps and a 7-day cram plan. It covers the topics you have studied so far and gets harder as you progress."
       cta="Open prep"
       lockedTitle="Interview prep"
-      lockedBody="Opens when every topic in this roadmap is complete: interview questions, system design, behavioral answers and a 7-day cram plan."
+      lockedBody="Interview questions, system design, behavioral answers and a 7-day cram plan for this roadmap."
       completed={completed}
       total={total}
     />

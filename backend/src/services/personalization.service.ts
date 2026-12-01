@@ -367,6 +367,7 @@ ${JSON.stringify(answers, null, 2)}
 Design the personalized plan JSON now.`,
     temperature: 0.45,
     maxTokens: 7000,
+    json: true,
   });
 
   let parsed: { profile?: LearnerProfile; phases?: PlanPhase[]; capstone?: CapstoneProject; week1?: Week1Day[] };

@@ -116,7 +116,7 @@ export default function InterviewPrepPage() {
   const [cached, setCached] = useState(false);
   const [adminOverride, setAdminOverride] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  // 403 = roadmap not finished yet: an honest "locked" state, not an error.
+  // 403 = no curated roadmap for this domain: an honest "locked" state, not an error.
   const [locked, setLocked] = useState(false);
 
   useEffect(() => {
@@ -153,9 +153,9 @@ export default function InterviewPrepPage() {
           >
             <Lock className="h-8 w-8 text-muted-foreground" strokeWidth={2.2} />
           </span>
-          <h1 className="mt-5 font-display text-2xl text-foreground">Interview prep unlocks at the end of the trail.</h1>
+          <h1 className="mt-5 font-display text-2xl text-foreground">No interview prep for this domain yet.</h1>
           <p className="mt-2 max-w-sm text-base text-muted-foreground">
-            Complete every topic in this domain to unlock questions, system design, behavioral templates and a 7-day cram plan.
+            Interview prep is built from a curated roadmap, and this domain does not have one yet. Pick one of the nine core domains to practise.
           </p>
           <Button asChild size="lg" className="mt-6">
             <Link href={`/domains/${slug ?? ""}`}>Back to the roadmap</Link>

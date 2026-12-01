@@ -87,12 +87,42 @@ function pickImage(s: WikiSummary): { url: string; width: number; height: number
   return null;
 }
 
-async function imageFromArticle(title: string, ctx: Ctx): Promise<LessonImage | null> {
+// Articles that are never a good lesson picture: people, media, places,
+// organisations. Their lead image is a portrait, a poster or a logo.
+const OFF_TOPIC_DESCRIPTION =
+  /\b(born|died|politician|actor|actress|singer|rapper|musician|footballer|cricketer|athlete|businessman|businesswoman|entrepreneur|author|novelist|poet|journalist|film|movie|album|song|single by|band|novel|video game|television|tv series|episode|character|city|town|village|county|district|state of|country in|river|mountain|company|corporation|brand|football club|university in)\b/i;
+
+const STOP = new Set(
+  "a an and the of in on for to with by from vs versus how what why is are your you basics essentials introduction intro using use part".split(" ")
+);
+function words(text: string): Set<string> {
+  return new Set(
+    text
+      .toLowerCase()
+      .replace(/[^a-z0-9+#. ]+/g, " ")
+      .split(/\s+/)
+      .filter((w) => w.length > 1 && !STOP.has(w))
+  );
+}
+/** A search hit is only used if it shares a real word with the lesson. */
+function relevant(candidate: string, wanted: string): boolean {
+  // A single shared word is usually just the domain name ("blockchain"),
+  // so longer topics need two to count as a match.
+  const want = words(wanted);
+  const need = want.size >= 3 ? 2 : 1;
+  let hits = 0;
+  for (const w of words(candidate)) if (want.has(w) && ++hits >= need) return true;
+  return false;
+}
+
+async function imageFromArticle(title: string, ctx: Ctx, wanted?: string): Promise<LessonImage | null> {
   const s = await getJson<WikiSummary>(
     `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, "_"))}`,
     ctx
   );
   if (!s || s.type === "disambiguation") return null;
+  if (s.description && OFF_TOPIC_DESCRIPTION.test(s.description)) return null;
+  if (wanted && !relevant(`${s.title ?? title} ${s.description ?? ""}`, wanted)) return null;
   const img = pickImage(s);
   if (!img) return null;
   const name = s.title ?? title;
@@ -122,12 +152,16 @@ async function findImage(articleTitle: string, fallbackQuery: string, ctx: Ctx):
     const direct = await imageFromArticle(title, ctx);
     if (direct) return direct;
   }
+  // Search hits are a guess, so they must match the lesson's own words and
+  // pass the off-topic filter. No picture beats an unrelated one.
+  const wanted = `${title} ${fallbackQuery}`;
   const tried = new Set([title.toLowerCase()]);
   for (const query of [title, fallbackQuery].filter(Boolean)) {
     for (const candidate of await searchTitles(query, ctx)) {
       if (tried.has(candidate.toLowerCase())) continue;
       tried.add(candidate.toLowerCase());
-      const img = await imageFromArticle(candidate, ctx);
+      if (!relevant(candidate, wanted)) continue;
+      const img = await imageFromArticle(candidate, ctx, wanted);
       if (img) return img;
     }
   }
@@ -139,7 +173,7 @@ export async function getLessonImage(
   fallbackQuery: string
 ): Promise<LessonImage | null> {
   try {
-    const key = `lesson-image:v1:${(articleTitle || fallbackQuery).trim().toLowerCase()}`;
+    const key = `lesson-image:v3:${(articleTitle || fallbackQuery).trim().toLowerCase()}`;
     const hit = await getCached<{ image: LessonImage | null }>(key);
     if (hit) return hit.image;
     const ctx: Ctx = { transientFailure: false };

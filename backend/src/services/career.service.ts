@@ -158,7 +158,8 @@ Learner: level=${priorLevel}, goal=${goal}, pace=${pace}
 
 Write the career-roadmap JSON.`,
         temperature: 0.5,
-        maxTokens: 3000,
+        maxTokens: 6000,
+        json: true,
       });
       const cleaned = stripJsonFences(raw);
       let parsed: unknown;

@@ -401,6 +401,10 @@ export type InterviewGate = {
   total: number;
   /** Set when admin role unlocks access regardless of completion. */
   adminOverride?: boolean;
+  /** Interview prep is open from day one; only the career map needs the full roadmap. */
+  interviewOpen?: boolean;
+  /** Roadmap stage reached; the interview prep is pitched to it. */
+  stage?: "foundations" | "core" | "advanced";
 };
 
 export type InterviewQuestion = {

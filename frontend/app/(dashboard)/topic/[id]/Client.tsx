@@ -16,6 +16,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Bot,
+  Briefcase,
   CheckCircle2,
   ListChecks,
   Loader2,
@@ -341,6 +342,23 @@ export default function TopicPage() {
               <Link href={`/chatbot?topic=${topic.id}`}>
                 <Bot className="h-4 w-4 text-grape" />
                 Ask about this topic
+              </Link>
+            </Button>
+          </SidebarCard>
+
+          <SidebarCard>
+            <div className="flex items-center gap-2">
+              <Briefcase className="h-5 w-5 text-grape" strokeWidth={2.2} />
+              <h2 className="text-base font-semibold text-foreground">Interview prep</h2>
+            </div>
+            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+              Real {topic.roadmap.domain.name} interview questions with model answers,
+              pitched at how far you are in this roadmap.
+            </p>
+            <Button asChild className="mt-4 w-full" variant="outline">
+              <Link href={`/domains/${topic.roadmap.domain.slug}/interview`}>
+                <Briefcase className="h-4 w-4 text-grape" />
+                Practise interview questions
               </Link>
             </Button>
           </SidebarCard>

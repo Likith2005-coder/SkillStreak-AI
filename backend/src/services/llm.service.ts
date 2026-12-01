@@ -38,6 +38,8 @@ export type CompletionOptions = {
   userPrompt: string;
   temperature?: number;
   maxTokens?: number;
+  /** Ask the model for strict JSON output (no fences, always parseable). */
+  json?: boolean;
 };
 
 export type ChatTurn = { role: "user" | "assistant"; content: string };
@@ -73,6 +75,7 @@ async function completeGemini(opts: CompletionOptions): Promise<string> {
     generationConfig: {
       temperature: opts.temperature ?? 0.7,
       maxOutputTokens: opts.maxTokens ?? 800,
+      ...(opts.json && { responseMimeType: "application/json" }),
     },
   });
 

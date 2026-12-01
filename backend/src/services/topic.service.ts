@@ -39,6 +39,7 @@ ANCHORING (most important)
 VOICE
 - Plain, precise English. Second person ("you"), active voice, short sentences. Define every technical term the first time you use it, in a few words.
 - Be correct. Pick one framing and stay consistent. No filler ("essentially", "basically", "in today's world"), no hype, no "I hope this helps".
+- Working professionals read these lessons too. Be technically exact and current: teach what industry uses today, name the real tools, standards and versions where it matters, and never simplify into something false.
 
 STRUCTURE: output Markdown with exactly these \`##\` headings, in this order:
 
@@ -59,6 +60,15 @@ A concrete, realistic example from the domain, walked through end to end with re
 
 ## Common mistakes
 3–4 bullets, each: **the mistake** → the fix.
+
+## On the job
+How this is used at work today: 3–4 bullets naming the real tools, services or standards teams use for it, a production pitfall, and when you would NOT reach for it. Concrete names only, no generic advice.
+
+## Interview angle
+Exactly 2 questions an interviewer would really ask about this topic, as a numbered list, pitched at the lesson level. Directly after each question, on its own lines, put a strong model answer in this exact form:
+<details><summary>Answer</summary>
+Two to four sentences, using the canonical terms interviewers listen for.
+</details>
 
 ## Where it fits
 1–2 sentences linking back to the previous topics and forward to the next ones, by name.
@@ -82,7 +92,7 @@ MERMAID RULES (the diagram is rendered by a strict parser; invalid syntax shows 
 - At most 12 nodes. No style, classDef, linkStyle, click, comments, %% directives, or subgraphs.
 
 LENGTH
-- 700–1200 words total (excluding the diagram). Tight, not padded.
+- 900–1400 words total (excluding the diagram). Tight, not padded.
 
 FINAL LINE
 After the Key takeaways, end with exactly one final line:
@@ -344,7 +354,7 @@ export async function explainTopic(
 
   // v3: curriculum-anchored lessons with a diagram + image topic. The prompt is
   // fully determined by the topic (its roadmap neighbours) and the learner level.
-  const cacheKey = `topic:${topic.id}:level:${level}:v3`;
+  const cacheKey = `topic:${topic.id}:level:${level}:v4`;
   // "Regenerate": drop the shared cached lesson so this request writes a new one.
   if (opts.fresh) await del(cacheKey);
   const userPrompt = `COURSE
@@ -371,7 +381,7 @@ Write the lesson on "${topic.title}" for this ${ctx.domainName} course, followin
         systemPrompt: SYSTEM_PROMPT,
         userPrompt,
         temperature: 0.35,
-        maxTokens: 3200,
+        maxTokens: 4000,
       });
       return postProcessLesson(text);
     }
